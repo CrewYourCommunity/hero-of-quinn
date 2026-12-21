@@ -40,7 +40,9 @@ canvas{display:block;width:100vw;height:100vh;height:100dvh}
 #newGameBtn[hidden]{display:none}
 #diffBox{margin:0 auto 16px;color:#fff;text-shadow:0 2px 3px #000}
 #diffBox b{display:block;font:700 20px "Pixelify Sans",sans-serif;margin-bottom:6px;color:#ffe14d}
-#diffRow{display:flex;gap:8px;justify-content:center}
+#diffRow{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
+#diffRow button.locked{opacity:.6;background:#cfc3a3}
+#diffRow button[data-d=extra].on{background:#ff7a1a;color:#fff}
 #diffRow button{text-shadow:none;font:700 17px "Pixelify Sans",sans-serif;padding:8px 14px;border-radius:12px;border:3px solid #5a3a1e;background:#fff8e1;color:#3b2412;cursor:pointer}
 #diffRow button.on{background:#ffe14d;box-shadow:0 0 0 3px #fff inset}
 #diffAbout{margin:6px auto 0;max-width:340px;font:500 14px "Pixelify Sans",sans-serif;min-height:2.4em}
@@ -135,7 +137,7 @@ body.onTitle .hud:not(#toast),body.onTitle #bar,body.onTitle #viewBtn,body.onTit
   </div>
   <div>
     <div id="diffBox"><b>Difficulty</b>
-      <div id="diffRow"><button data-d="easy">🌱 Easy</button><button data-d="normal">⚔️ Normal</button><button data-d="hard">💀 Hard</button></div>
+      <div id="diffRow"><button data-d="easy">🌱 Easy</button><button data-d="normal">⚔️ Normal</button><button data-d="hard">💀 Hard</button><button data-d="extra">🔒 Extra Hard</button></div>
       <p id="diffAbout"></p></div>
     <button id="startBtn">Start adventure</button><br>
     <button id="loadTitleBtn" hidden>📂 Load a save</button><button id="newGameBtn" hidden>New game</button>
@@ -215,6 +217,7 @@ body.onTitle .hud:not(#toast),body.onTitle #bar,body.onTitle #viewBtn,body.onTit
     <h2>Victory!</h2>
     <p>The Goblin King is defeated, and the land of Quinn is saved. You are a true hero!</p>
     <p id="winQuests"></p>
+    <p id="winMode" style="font-weight:700"></p>
     <button class="close" id="again">Play again</button>
   </div>
 </div>
@@ -4488,10 +4491,20 @@ const DIFFICULTIES = {
   easy:   { name: 'Easy',   icon: '🌱', hp: 0.6, speed: 0.8,  dmg: 1, safe: 90, count: 0.7, about: 'Weaker, slower monsters and fewer of them. Great for exploring!' },
   normal: { name: 'Normal', icon: '⚔️', hp: 1,   speed: 1,    dmg: 1, safe: 50, count: 1,   about: 'The adventure the way it was made.' },
   hard:   { name: 'Hard',   icon: '💀', hp: 1.5, speed: 1.15, dmg: 2, safe: 40, count: 1.3, about: 'Tougher, faster monsters, more of them, and every hit takes 2 hearts!' },
+  extra:  { name: 'Extra Hard', icon: '🔥', hp: 2.2, speed: 1.3, dmg: 3, safe: 30, count: 1.5, about: 'For true legends only! Monsters are super tough and super fast, and every hit takes 3 hearts!' },
 };
+const MODE_ORDER = ['easy', 'normal', 'hard', 'extra'];
+// Which modes have you beaten the Goblin King on? (kept even if you start a new game)
+const BEATEN_KEY = 'heroOfQuinnBeatenModes';
+let beatenModes = {};
+try { beatenModes = JSON.parse(localStorage.getItem(BEATEN_KEY) || '{}') || {}; } catch (e) {}
+const extraUnlocked = () => !!(beatenModes.easy && beatenModes.normal && beatenModes.hard);
+let modeUsed = null;   // the EASIEST mode you've played this adventure on (no switching to Easy right before the King!)
+function easierMode(a, b) { return !a ? b : !b ? a : MODE_ORDER.indexOf(a) < MODE_ORDER.indexOf(b) ? a : b; }
 const DIFF_KEY = 'heroOfQuinnDifficulty';
 let difficulty = 'normal';
 try { if (DIFFICULTIES[localStorage.getItem(DIFF_KEY)]) difficulty = localStorage.getItem(DIFF_KEY); } catch (e) {}
+if (difficulty === 'extra' && !extraUnlocked()) difficulty = 'hard';
 const diff = () => DIFFICULTIES[difficulty];
 const BASE_GOBLIN_COUNT = Math.round(30 * MAP_SCALE * MAP_SCALE * 1.15);   // how many monsters roam the world (more in a bigger world)
 const goblinCount = () => Math.round(BASE_GOBLIN_COUNT * diff().count);
@@ -5919,6 +5932,13 @@ function hurtGoblin(g, damage, pushX, pushY, weapon) {
   if (M.crown) {
     explosions.push({ x: g.x, y: g.y, t: 0 }); shake = 25;
     goblins.length = 0;
+    const was = extraUnlocked(), mode = modeUsed || difficulty;
+    beatenModes[mode] = true;
+    try { localStorage.setItem(BEATEN_KEY, JSON.stringify(beatenModes)); } catch (e) {}
+    winModeText = `You beat the game on ${DIFFICULTIES[mode].icon} ${DIFFICULTIES[mode].name} mode!` +
+      (!was && extraUnlocked() ? ' You beat Easy, Normal AND Hard... 🔥 EXTRA HARD MODE IS UNLOCKED! Pick it on the title screen.'
+       : extraUnlocked() ? (mode === 'extra' ? ' You beat EXTRA HARD! You are the greatest hero in all of Quinn!' : '')
+       : ' Still to beat: ' + ['easy', 'normal', 'hard'].filter(m => !beatenModes[m]).map(m => DIFFICULTIES[m].name).join(', ') + '. Beat them all to unlock EXTRA HARD mode!');
     setTimeout(playEnding, 1200);
   } else if (M.boss) {
     let bonus = '';
@@ -5938,6 +5958,11 @@ function hurtGoblin(g, damage, pushX, pushY, weapon) {
 
 function setDifficulty(d) {
   if (!DIFFICULTIES[d]) return;
+  if (d === 'extra' && !extraUnlocked()) {
+    const mark = m => (beatenModes[m] ? '✓ ' : '✗ ') + DIFFICULTIES[m].name;
+    if ($('diffAbout')) $('diffAbout').textContent = `🔒 Beat the Goblin King on Easy, Normal AND Hard to unlock Extra Hard! (${['easy', 'normal', 'hard'].map(mark).join(', ')})`;
+    return;
+  }
   difficulty = d;
   try { localStorage.setItem(DIFF_KEY, d); } catch (e) {}
   const all = [overworld, ...dungeonAreas.flat(), ...secretAreas].filter(Boolean).flatMap(a => a.goblins);
@@ -5951,6 +5976,8 @@ function setDifficulty(d) {
   }
   for (let n = goblinCount() - overworld.goblins.length; n > 0; n--) spawnGoblin(700);   // more monsters on Hard
   for (const b of document.querySelectorAll('#diffRow button')) b.classList.toggle('on', b.dataset.d === d);
+  const xb = document.querySelector('#diffRow button[data-d=extra]');
+  if (xb) { xb.textContent = extraUnlocked() ? '🔥 Extra Hard' : '🔒 Extra Hard'; xb.classList.toggle('locked', !extraUnlocked()); }
   if ($('diffAbout')) $('diffAbout').textContent = diff().about;
   updateHUD();
 }
@@ -6126,6 +6153,7 @@ function startGame() {
   if (started) return;
   clearInterval(typer);
   started = true; paused = false;
+  modeUsed = easierMode(modeUsed, difficulty);
   $('titleScreen').hidden = true; $('lore').hidden = true;
   document.body.classList.remove('onTitle');
 }
@@ -8100,6 +8128,7 @@ function cutsceneLoop(now) {
   if ($('cutText').textContent !== line.text) $('cutText').textContent = line.text;
   if (t >= (movie === 'secret' ? SECRET_LENGTH : CUTSCENE_LENGTH)) endEnding(); else requestAnimationFrame(cutsceneLoop);
 }
+let winModeText = '';
 function endEnding() {
   if (!cutRunning) return;
   cutRunning = false;
@@ -8109,6 +8138,7 @@ function endEnding() {
   $('winQuests').textContent = done === ALL_QUESTS.length
     ? `Side quests: ${done}/${ALL_QUESTS.length}. You saw the SECRET ENDING! You are a legend!`
     : `Side quests: ${done}/${ALL_QUESTS.length}. Finish all ${ALL_QUESTS.length} side quests to unlock a SECRET ENDING!`;
+  $('winMode').textContent = winModeText;
   $('win').hidden = false; $('again').focus();
 }
 $('cutSkip').addEventListener('click', endEnding);
@@ -9487,6 +9517,7 @@ function start(saved) {
     if (saved.caveOpen) { overworld.tiles[CAVE.doorY][CAVE.doorX] = PATH; mapVersion++; }
     if (saved.iceOpen) { overworld.tiles[FROST.doorY][FROST.doorX] = PATH; mapVersion++; }
     if (saved.view3d === false) setView(false);
+    if (saved.modeUsed) modeUsed = saved.modeUsed;
     if (saved.difficulty) setDifficulty(saved.difficulty);
     // Were you inside a dungeon or a secret spot? Go right back there!
     const w = saved.where;
@@ -9532,7 +9563,7 @@ function saveData() {
     x: outside ? hero.x : b.doorX * TILE + TILE / 2, y: outside ? hero.y : b.doorY * TILE + TILE / 2,
     hearts: hero.hearts, maxHearts: hero.maxHearts, bossHearts, questState, questData, stats, questBase, inv, cleared, started,
     caveOpen: overworld.tiles[CAVE.doorY][CAVE.doorX] !== CRACKED, mapSize: MAP_SIZE,
-    iceOpen: !frozenShut(), view3d, difficulty,
+    iceOpen: !frozenShut(), view3d, difficulty, modeUsed,
     // exactly where you are, even inside a dungeon room or a secret dive spot
     where: outside ? null : area.secret !== undefined ? { secret: area.secret, x: hero.x, y: hero.y }
                                                       : { dungeon: area.index, room: area.room, x: hero.x, y: hero.y },

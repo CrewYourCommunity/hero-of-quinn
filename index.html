@@ -5341,8 +5341,8 @@ const VILLAGERS = [
   { name: 'Marina the Fisher', look: 'fisher', tx: LAKE_X - R(10), ty: LAKE_Y, quests: [
     { id: 'pearls', title: 'The Stolen Pearls', hard: true,
       progress: () => `pearls ${pearls()}/3`, isDone: () => pearls() >= 3,
-      ask: 'Three Goblin Champions stole my magic pearls! They are big, fast and tough, and they never fight alone. One is in the west, one in the south and one in the east. Bring back all 3 pearls and I will give you my Water Tunic. It lets you DIVE deep underwater!',
-      waiting: 'The Goblin Champions hide in the west, south and east. Be careful, they are tough!',
+      ask: 'Three Goblin Champions stole my magic pearls! They are big, fast and tough, and they never fight alone. All three are camping together in the middle of the map, just northeast of the village. You will have to fight them all at once! Bring back all 3 pearls and I will give you my Water Tunic. It lets you DIVE deep underwater!',
+      waiting: 'The Goblin Champions are camping together in the middle of the map, just northeast of the village. Be careful, they are tough!',
       rewardText: 'the Water Tunic (lets you dive underwater!)', reward: () => { inv.tunic = true; },
       thanks: 'My pearls! You are braver than any fisher I know. Here is my Water Tunic. Now you can dive down to the temple in the ocean, and to other secret places too!',
       onAccept: () => spawnChampions() },
@@ -5439,7 +5439,8 @@ const ALL_QUESTS = VILLAGERS.flatMap(v => v.quests);
 const questsDone = () => ALL_QUESTS.filter(q => questState[q.id] === 'done').length;
 
 // Where the Goblin Champions hide (one pearl each)
-const CHAMPION_SPOTS = [[MID - R(14), MID - R(4)], [MID - R(5), MID + R(18)], [MID + R(18), MID - R(5)]];
+// They all camp together in the middle of the map, just northeast of the village
+const CHAMPION_SPOTS = [[MID + 9, MID - 7], [MID + 15, MID - 7], [MID + 12, MID - 3]];
 // Where Pip's cat is hiding
 const CAT_SPOT = [MID + R(2), S(11)];
 

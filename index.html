@@ -4441,12 +4441,12 @@ const BEAM_RANGE = 400;    // how far the beam flies, in pixels
 const VINE_SECONDS = 6;   // how long the Grass Sword's vines slow enemies down
 const VINE_SLOW = 0.4;    // tangled enemies move at 40% speed
 const BUBBLE_SECONDS = 5;  // how long the Tidal Sword's bubble traps enemies
-const GOBLIN_COUNT = 50;   // how many goblins live out in the world
 
 const TILE = 48;           // how big one square of the map is, in pixels
-const MAP_SIZE = 90;       // the world is 90 x 90 squares (it used to be 60 x 60!)
+const MAP_SIZE = 180;      // the world is 180 x 180 squares (it used to be 60 x 60!)
 const MAP_SCALE = MAP_SIZE / 60;   // how much bigger than the first map the world is
 const MID = Math.floor(MAP_SIZE / 2);   // the middle of the world, where Quinn starts
+const GOBLIN_COUNT = Math.round(30 * MAP_SCALE * MAP_SCALE * 0.75);   // how many goblins live out in the world (more in a bigger world)
 // The world was first designed on a 60 x 60 map. These turn those old spots into spots on the bigger map:
 const S = (n) => MID + Math.round((n - 30) * MAP_SCALE);                  // an old square number -> new square number
 const R = (d) => Math.abs(d) <= 2 ? d : Math.round(d * MAP_SCALE);         // an old distance -> new distance (tiny ones stay the same)
@@ -5090,9 +5090,11 @@ let map = [], mapW = MAP_SIZE, mapH = MAP_SIZE;   // the map we're standing in r
 for (let y = 0; y < MAP_SIZE; y++) map.push(new Array(MAP_SIZE).fill(GRASS));
 
 let mapVersion = 0;   // goes up every time a square of the map changes
+const changedTiles = [];   // which squares changed (x, y, x, y...) so 3D only rebuilds those chunks
 function setTile(x, y, type) {
   if (x >= 0 && y >= 0 && x < mapW && y < mapH) map[y][x] = type;
   mapVersion++;     // tells the 3D world to rebuild
+  changedTiles.push(x, y);
 }
 function getTile(x, y) {
   if (x < 0 || y < 0 || x >= mapW || y >= mapH) return WALL;
@@ -5160,8 +5162,9 @@ for (let dy = -3; dy <= 3; dy++)
 
 // A big OCEAN in the southeast, for the Ocean Temple
 const LAKE_X = MID + R(13), LAKE_Y = MID + R(13), OCEAN_R = 8.2 * MAP_SCALE;
-for (let dy = -14; dy <= 14; dy++)
-  for (let dx = -14; dx <= 14; dx++)
+const LAKE_R = Math.ceil(OCEAN_R) + 1;
+for (let dy = -LAKE_R; dy <= LAKE_R; dy++)
+  for (let dx = -LAKE_R; dx <= LAKE_R; dx++)
     if (Math.hypot(dx, dy) <= OCEAN_R) setTile(LAKE_X + dx, LAKE_Y + dy, WATER);
 
 // =====================================================
@@ -8008,7 +8011,7 @@ function instanced(g, material, matrices, shadow = true) {
   const m = new THREE.InstancedMesh(g, material, matrices.length);
   matrices.forEach((mx, i) => m.setMatrixAt(i, mx));
   m.castShadow = shadow; m.receiveShadow = true;
-  R3.world.add(m);
+  (R3.into || R3.world).add(m);
   return m;
 }
 const tmpO = new THREE.Object3D();
@@ -8027,29 +8030,80 @@ function finishProp(parts, shadow = true) {
   for (const p of parts) instanced(p.g, p.glow ? mat(p.color, { glow: true }) : mat(p.color), p.mats, shadow && !p.glow);
 }
 
+const LIQ_Y = -0.16;     // water and lava sit a little lower than the ground
+const CHUNK = 20;       // the big world is built in 3D in chunks of 20 x 20 squares, only near the camera
 function build3DWorld() {
   clearWorld3D();
-  const w = mapW, h = mapH, big = w * h > 1000;
+  R3.chunks = new Map();
+  if (area !== overworld) { buildRegion(0, 0, mapW, mapH, R3.world); return; }   // a dungeon room: build it all
+  const w = mapW, h = mapH;
+  // grass that goes on and on past the edge of the map
+  const outside = part(G.plane(), '#4f9a40', [w / 2, -0.4, h / 2], [w + 300, h + 300, 1], [-Math.PI / 2, 0, 0], { noShadow: true });
+  outside.receiveShadow = true; R3.world.add(outside);
+  // buildings and dive spots out in the world
+  {
+    for (const b of BUILDINGS) R3.world.add(makeBuilding(b));
+    for (const sec of SECRETS) {
+      const swirl = part(new THREE.RingGeometry(0.18, 0.3, 20, 1, 0, 3.8), '#a0dcff', [0, 0.005, 0], [1, 1, 1], [-Math.PI / 2, 0, 0], { glow: true, opacity: 0.7 });
+      const swirl2 = part(new THREE.RingGeometry(0.34, 0.42, 20, 1, 2, 3.4), '#a0dcff', [0, 0.005, 0], [1, 1, 1], [-Math.PI / 2, 0, 0], { glow: true, opacity: 0.5 });
+      swirl.userData.own = swirl2.userData.own = true;
+      const spot = group(part(new THREE.CircleGeometry(0.48, 24), '#12406b', [0, 0, 0], [1, 1, 1], [-Math.PI / 2, 0, 0], { glow: true }), swirl, swirl2);
+      spot.position.set(sec.tx + 0.5, LIQ_Y + 0.02, sec.ty + 0.5);
+      R3.world.add(spot);
+      R3.animated.push((tm) => { swirl.rotation.z = tm / 20; swirl2.rotation.z = tm / 14; });
+    }
+  }
+  updateChunks(true);
+}
+// Build the chunks near the camera, and throw away ones that are far away (saves the iPad's memory!)
+function updateChunks(now) {
+  const cx = now || !R3.camReady ? hero.x * U : R3.camTarget.x, cz = now || !R3.camReady ? hero.y * U : R3.camTarget.z;
+  let built = 0;
+  const todo = [];
+  for (let cy = 0; cy * CHUNK < mapH; cy++) for (let ci = 0; ci * CHUNK < mapW; ci++) {
+    const x0 = ci * CHUNK, y0 = cy * CHUNK, x1 = Math.min(mapW, x0 + CHUNK), y1 = Math.min(mapH, y0 + CHUNK);
+    // how far is this chunk outside the box the camera can see?
+    const d = Math.max(x0 - (cx + 22), (cx - 22) - x1, y0 - (cz + 13), (cz - 28) - y1, 0);
+    const key = ci + ',' + cy, have = R3.chunks.get(key);
+    if (have && d > CHUNK * 0.6) { freeModel(have); R3.world.remove(have); R3.chunks.delete(key); }   // far away: forget it
+    else if (!have && d <= CHUNK * 0.3) todo.push([d, key, x0, y0, x1, y1]);
+  }
+  todo.sort((a, b) => a[0] - b[0]);       // nearest first
+  for (const [d, key, x0, y0, x1, y1] of todo) {
+    if (!now && d > 0 && built >= 1) break; // build at most one extra chunk each frame, so the game stays smooth
+    const g = new THREE.Group(); R3.world.add(g); R3.chunks.set(key, g);
+    buildRegion(x0, y0, x1, y1, g); built++;
+  }
+}
+// Some squares changed (a rock got blown up, ice melted...): rebuild just those chunks
+function refreshChunks() {
+  const dirty = new Set();
+  for (let i = 0; i < changedTiles.length; i += 2)
+    for (const [dx, dy] of [[-1, -1], [1, -1], [-1, 1], [1, 1]])
+      dirty.add(Math.floor((changedTiles[i] + dx) / CHUNK) + ',' + Math.floor((changedTiles[i + 1] + dy) / CHUNK));
+  changedTiles.length = 0;
+  for (const key of dirty) { const g = R3.chunks.get(key); if (g) { freeModel(g); R3.world.remove(g); R3.chunks.delete(key); } }
+  updateChunks(true);
+}
+// Build the 3D things for one part of the map (a whole dungeon room, or one chunk of the big world)
+function buildRegion(x0, y0, x1, y1, into) {
+  R3.into = into;
+  const w = x1 - x0, h = y1 - y0, big = area === overworld;
   // --- the ground: drawn with the game's own ground pictures ---
-  const px = big ? Math.min(32, Math.floor(2900 / Math.max(w, h))) : 48;
+  const px = big ? 40 : 48;
   const groundTex = paintTexture(w * px, h * px, (c) => {
-    c.setTransform(px / TILE, 0, 0, px / TILE, 0, 0);
-    for (let ty = 0; ty < h; ty++) for (let tx = 0; tx < w; tx++) {
+    c.setTransform(px / TILE, 0, 0, px / TILE, -x0 * px, -y0 * px);
+    for (let ty = y0; ty < y1; ty++) for (let tx = x0; tx < x1; tx++) {
       const t = getTile(tx, ty);
       if (isLiquid(t)) { c.clearRect(tx * TILE, ty * TILE, TILE, TILE); continue; }
       drawGround(t === BUILDING || t === ICE || (t === CRACKED && area === overworld) ? (area === overworld ? PATH : FLOOR) : t, tx, ty, tx * TILE, ty * TILE);
     }
   });
   const ground = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshLambertMaterial({ map: groundTex, alphaTest: 0.5 }));
-  ground.rotation.x = -Math.PI / 2; ground.position.set(w / 2, 0, h / 2); ground.receiveShadow = true;
-  ground.userData.own = true; R3.world.add(ground);
-  if (area === overworld) {      // grass that goes on and on past the edge of the map
-    const outside = part(G.plane(), '#4f9a40', [w / 2, -0.4, h / 2], [w + 300, h + 300, 1], [-Math.PI / 2, 0, 0], { noShadow: true });
-    outside.receiveShadow = true; R3.world.add(outside);
-  }
+  ground.rotation.x = -Math.PI / 2; ground.position.set(x0 + w / 2, 0, y0 + h / 2); ground.receiveShadow = true;
+  ground.userData.own = true; into.add(ground);
 
   // --- water and lava sit a little lower, with muddy banks ---
-  const LIQ_Y = -0.16;
   if (!R3.waterTex) {
     R3.waterTex = paintTexture(96, 96, (c) => {
       c.fillStyle = '#2f80c4'; c.fillRect(0, 0, 96, 96);
@@ -8067,7 +8121,7 @@ function build3DWorld() {
     R3.lavaMat = new THREE.MeshBasicMaterial({ map: R3.lavaTex });
   }
   const water = [], lava = [], banks = [], lavaBanks = [], bridges = [];
-  for (let ty = 0; ty < h; ty++) for (let tx = 0; tx < w; tx++) {
+  for (let ty = y0; ty < y1; ty++) for (let tx = x0; tx < x1; tx++) {
     const t = getTile(tx, ty);
     if (!isLiquid(t)) continue;
     (t === LAVA ? lava : water).push(mx(tx + 0.5, LIQ_Y, ty + 0.5, 1, 1, 1, -Math.PI / 2));
@@ -8170,7 +8224,7 @@ function build3DWorld() {
     ]),
   };
   const walls = [], cracked = [], torches = [];
-  for (let ty = 0; ty < h; ty++) for (let tx = 0; tx < w; tx++) {
+  for (let ty = y0; ty < y1; ty++) for (let tx = x0; tx < x1; tx++) {
     const t = getTile(tx, ty), hsh = tileHash(tx, ty), land = landAt(tx, ty);
     if (t === TREE) {
       const s = 1 + (hsh % 5) / 12, turn = (hsh % 628) / 100;
@@ -8184,8 +8238,8 @@ function build3DWorld() {
       else placeProp(T.tree, m);
     }
     if (t === ICE) {          // a shiny block of ice freezing the Frost Cavern door
-      R3.world.add(part(G.box(), '#a8dcf5', [tx + 0.5, 0.5, ty + 0.5], [0.94, 1.0, 0.94], [0, 0, 0], { opacity: 0.85 }));
-      R3.world.add(part(G.box(), '#ffffff', [tx + 0.3, 0.6, ty + 0.98], [0.1, 0.6, 0.02], [0, 0, 0], { glow: true, opacity: 0.7 }));
+      into.add(part(G.box(), '#a8dcf5', [tx + 0.5, 0.5, ty + 0.5], [0.94, 1.0, 0.94], [0, 0, 0], { opacity: 0.85 }));
+      into.add(part(G.box(), '#ffffff', [tx + 0.3, 0.6, ty + 0.98], [0.1, 0.6, 0.02], [0, 0, 0], { glow: true, opacity: 0.7 }));
     }
     if (t === ROCK || (t === CRACKED && area === overworld)) {
       const m = mx(tx + 0.5, 0, ty + 0.5, 1, 1, 1, 0, (hsh % 628) / 100);
@@ -8226,40 +8280,28 @@ function build3DWorld() {
     const t = group(part(G.cyl(), '#5a3a1e', [0, 0, 0], [0.03, 0.2, 0.03]), flame, core, glowSprite('#ffb347', 0.9, 0.5));
     t.children[3].position.y = 0.16;
     t.position.set(tx + 0.5, WALL_3D * 0.62, ty + 1.04);
-    R3.world.add(t);
+    into.add(t);
     R3.animated.push((tm) => { const f = 1 + Math.sin(tm / 4 + tx) * 0.15; flame.scale.y = 0.16 * f; core.scale.y = 0.09 * f; });
   }
   // golden door frames between dungeon rooms
-  for (let ty = 0; ty < h; ty++) for (let tx = 0; tx < w; tx++) {
+  for (let ty = y0; ty < y1; ty++) for (let tx = x0; tx < x1; tx++) {
     const t = getTile(tx, ty);
     if (t !== NEXT_DOOR && t !== BACK_DOOR) continue;
-    const sideways = tx === 0 || tx === w - 1;
+    const sideways = tx === 0 || tx === mapW - 1;
     const color = t === NEXT_DOOR ? '#f2c230' : '#9a9aa2';
     const frame = sideways
       ? group(part(G.box(), color, [0, 0.55, -0.45], [0.18, 1.1, 0.1]), part(G.box(), color, [0, 0.55, 0.45], [0.18, 1.1, 0.1]), part(G.box(), color, [0, 1.1, 0], [0.2, 0.14, 1.0]))
       : group(part(G.box(), color, [-0.45, 0.55, 0], [0.1, 1.1, 0.18]), part(G.box(), color, [0.45, 0.55, 0], [0.1, 1.1, 0.18]), part(G.box(), color, [0, 1.1, 0], [1.0, 0.14, 0.2]));
     frame.position.set(tx + 0.5, 0, ty + 0.5);
-    R3.world.add(frame);
+    into.add(frame);
   }
   // chests
-  for (let ty = 0; ty < h; ty++) for (let tx = 0; tx < w; tx++) {
+  for (let ty = y0; ty < y1; ty++) for (let tx = x0; tx < x1; tx++) {
     const t = getTile(tx, ty);
     if (t === CHEST || t === SHIELD_CHEST) R3.chests.push(makeChest(tx, ty, t === SHIELD_CHEST, t === SHIELD_CHEST || !!(DUNGEONS[area.index] && DUNGEONS[area.index].shieldReward)));
   }
-  // buildings and dive spots out in the world
-  if (area === overworld) {
-    for (const b of BUILDINGS) R3.world.add(makeBuilding(b));
-    for (const sec of SECRETS) {
-      const swirl = part(new THREE.RingGeometry(0.18, 0.3, 20, 1, 0, 3.8), '#a0dcff', [0, 0.005, 0], [1, 1, 1], [-Math.PI / 2, 0, 0], { glow: true, opacity: 0.7 });
-      const swirl2 = part(new THREE.RingGeometry(0.34, 0.42, 20, 1, 2, 3.4), '#a0dcff', [0, 0.005, 0], [1, 1, 1], [-Math.PI / 2, 0, 0], { glow: true, opacity: 0.5 });
-      swirl.userData.own = swirl2.userData.own = true;
-      const spot = group(part(new THREE.CircleGeometry(0.48, 24), '#12406b', [0, 0, 0], [1, 1, 1], [-Math.PI / 2, 0, 0], { glow: true }), swirl, swirl2);
-      spot.position.set(sec.tx + 0.5, LIQ_Y + 0.02, sec.ty + 0.5);
-      R3.world.add(spot);
-      R3.animated.push((tm) => { swirl.rotation.z = tm / 20; swirl2.rotation.z = tm / 14; });
-    }
-  }
-  R3.world.traverse(o => { if (o.isMesh && !o.isInstancedMesh) o.receiveShadow = true; });
+  into.traverse(o => { if (o.isMesh && !o.isInstancedMesh) o.receiveShadow = true; });
+  R3.into = null;
 }
 
 function makeChest(tx, ty, shield, blue = shield) {
@@ -8685,13 +8727,18 @@ function model(key, make) {
   return m;
 }
 function draw3D() {
-  if (R3.builtFor !== area || R3.builtVersion !== mapVersion) {
-    build3DWorld(); R3.builtFor = area; R3.builtVersion = mapVersion; R3.camReady = false;
-  }
+  if (R3.builtFor !== area || (R3.builtVersion !== mapVersion && area !== overworld)) {
+    R3.camReady = false; changedTiles.length = 0;
+    build3DWorld(); R3.builtFor = area; R3.builtVersion = mapVersion;
+  } else if (R3.builtVersion !== mapVersion) { refreshChunks(); R3.builtVersion = mapVersion; }
+  if (area === overworld) updateChunks(false);
   for (const m of R3.models.values()) m.used = false;
 
   const hp = model(hero, makeHero); updateHero3D(hp);
-  for (const g of goblins) updateGoblin3D(model(g, () => makeGoblin(g)), g);
+  for (const g of goblins) {
+    if (area === overworld && (Math.abs(g.x - hero.x) > 30 * TILE || Math.abs(g.y - hero.y) > 34 * TILE)) continue;   // too far away to see
+    updateGoblin3D(model(g, () => makeGoblin(g)), g);
+  }
   if (area === overworld) {
     for (const v of VILLAGERS) updateVillager3D(model(v, () => makeVillager(v)), v);
     const c = model(cat, makeCat);

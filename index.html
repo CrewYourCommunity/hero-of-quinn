@@ -6357,16 +6357,11 @@ function update(step) {
 
   // ---- Monsters ----
   const newMonsters = [];
-  if (!window.metMonsters) window.metMonsters = new Set(['goblin']);
   for (const g of [...goblins]) {
     const M = MONSTERS[g.type];
     const distX = hero.x - g.x, distY = hero.y - g.y;
     const dist = Math.hypot(distX, distY);
     g.chasing = dist < M.sees;
-    if (g.chasing && area === overworld && M.name && !metMonsters.has(g.type)) {    // first time you meet this kind!
-      metMonsters.add(g.type);
-      toast(`${M.name === 'Goblin' ? 'A Goblin' : 'A ' + M.name}! It wears the Goblin King's purple mark.`);
-    }
     if (g.burn > 0) {                                  // burning! lose 1 health every so often
       g.burn -= step; g.burnTick -= step;
       if (g.burnTick <= 0) { g.burnTick = 60; hurtGoblin(g, BURN_DAMAGE, 0, 0, 'fire'); if (g.hp <= 0) continue; }

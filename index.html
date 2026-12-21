@@ -5676,6 +5676,19 @@ function enterBuilding(b) {
   enterArea(firstRoom, firstRoom.startX, firstRoom.startY);
 }
 
+// After you open the treasure chest, a magic PORTAL appears in the boss room.
+// Step in and it takes you straight outside - no walking back through every room!
+function portalSpot() {
+  if (area === overworld || area.secret !== undefined || area.chestX === undefined || !area.chestOpen) return null;
+  if (!area.portal) {
+    const cx = area.chestX, cy = area.chestY;
+    for (const [dx, dy] of [[0, 2], [-2, 1], [2, 1], [0, 3], [-3, 2], [3, 2], [-1, 2], [1, 2], [0, 1]])
+      if (getTile(cx + dx, cy + dy) === FLOOR) { area.portal = { x: (cx + dx) * TILE + TILE / 2, y: (cy + dy) * TILE + TILE / 2 }; break; }
+    if (!area.portal) area.portal = { x: area.startX, y: area.startY };
+    area.portal.armed = Math.hypot(hero.x - area.portal.x, hero.y - area.portal.y) > 40;   // don't zap you if you're standing on it
+  }
+  return area.portal;
+}
 function leaveDungeon() {
   if (area.secret !== undefined) {                   // swim back up to the dive spot
     const sec = SECRETS[area.secret];
@@ -5694,7 +5707,7 @@ function goalText() {
   if (area.secret !== undefined) return secretsFound[area.secret] ? 'Treasure found! Swim to the EXIT to go back up' : 'Secret area! Find the treasure chest';
   if (area !== overworld) {
     const lastRoom = area.room === area.roomCount - 1;
-    if (cleared[area.index]) return 'Dungeon beaten! Head back to the stairs';
+    if (cleared[area.index]) return lastRoom && area.chestOpen ? 'Dungeon beaten! Step into the magic portal to go outside' : 'Dungeon beaten! Head back to the stairs, or use the portal in the boss room';
     if (!lastRoom) return `${area.name}, room ${area.room + 1} of ${area.roomCount}: find the door onward`;
     if (area.index === LAIR) return 'Defeat the Goblin King!';
     return bossAlive() ? `${area.name}: defeat the boss!` : 'Boss defeated! Open the treasure chest';
@@ -5938,8 +5951,9 @@ function explode(b) {
 // =====================================================
 let chestMsgTimer = 0;
 
+let portalHint = false;
 function openChest() {
-  area.chestOpen = true;
+  area.chestOpen = true; portalHint = true;
   const d = DUNGEONS[area.index];
   cleared[area.index] = true;
   setTimeout(() => addSaveSlot('Beat the ' + d.name), 50);   // keep a save of this big moment
@@ -6270,6 +6284,13 @@ function update(step) {
 
   // ---- Doors and stairs: they work when you step onto their square ----
   const tx = Math.floor(hero.x / TILE), ty = Math.floor(hero.y / TILE), square = tx + ',' + ty;
+  const portal = portalSpot();
+  if (portal && portalHint) { portalHint = false; toast('A magic portal opened! Step into it to go back outside.'); }
+  if (portal) {
+    const near = Math.hypot(hero.x - portal.x, hero.y - portal.y) < 26;
+    if (near && portal.armed) { leaveDungeon(); toast('Whoosh! The portal took you outside!'); return; }
+    if (!near) portal.armed = true;
+  }
   if (square !== lastSquare) {
     lastSquare = square;
     if (area === overworld) {
@@ -7210,6 +7231,19 @@ function drawCreatureBody(g, M, swing) {
     kingsMark(0, fly + 4, 0.5);
   }
 }
+function drawPortal(sx, sy) {
+  ctx.save(); ctx.translate(sx, sy);
+  ctx.globalAlpha = 0.35; circle(0, 0, 30 + Math.sin(time / 8) * 3, '#b07cff'); ctx.globalAlpha = 1;
+  circle(0, 0, 20, '#3b1a6b');
+  ctx.lineWidth = 3;
+  for (let k = 0; k < 3; k++) {
+    ctx.strokeStyle = ['#d9b8ff', '#7ff0ff', '#ffffff'][k];
+    ctx.beginPath(); ctx.arc(0, 0, 6 + k * 6, time / (10 - k * 2) + k * 2, time / (10 - k * 2) + k * 2 + 3.6); ctx.stroke();
+  }
+  ctx.fillStyle = '#fff'; ctx.font = 'bold 13px "Pixelify Sans",sans-serif'; ctx.textAlign = 'center';
+  ctx.fillText('EXIT', 0, -30);
+  ctx.restore();
+}
 function drawGoblin(g, sx, sy) {
   const M = MONSTERS[g.type];
   if (g.flash > 0 && Math.floor(g.flash / 3) % 2) return;   // blink when hit
@@ -7610,6 +7644,10 @@ function drawWorld() {
     for (let k = 0; k < 2; k++) { ctx.beginPath(); ctx.arc(cx, cy, 8 + k * 7, time / 20 + k * 2, time / 20 + k * 2 + 3.6); ctx.stroke(); }
     if (Math.floor(time / 25) % 3 === 0) circle(cx + Math.sin(time / 9) * 9, cy - 5, 2.2, '#ffffff');
   }
+
+  // the magic exit portal in a beaten boss room
+  const portal = portalSpot();
+  if (portal) drawPortal(portal.x - camX, portal.y - camY);
 
   // 2) coins and bombs lie flat on the ground
   for (const c of coinsOnGround) drawCoin(c, c.x - camX, c.y - camY);
@@ -8725,6 +8763,20 @@ function kingsMark3D(x, y, z, s) {
                part(G.cone(), '#f2c230', [x, y + 0.005, z + 0.015 * s], [0.035 * s, 0.05 * s, 0.01 * s], [0, 0, 0], { glow: true }));
 }
 // Monsters that aren't goblin-shaped
+function makePortal3D() {
+  const ring = part(new THREE.TorusGeometry(0.42, 0.06, 8, 32), '#b07cff', [0, 0, 0], [1, 1, 1], [0, 0, 0], { glow: true });
+  const ring2 = part(new THREE.TorusGeometry(0.3, 0.035, 6, 24, 4.2), '#7ff0ff', [0, 0, 0], [1, 1, 1], [0, 0, 0], { glow: true });
+  const disc = part(new THREE.CircleGeometry(0.4, 32), '#3b1a6b', [0, 0, -0.01], [1, 1, 1], [0, 0, 0], { glow: true, opacity: 0.85, double: true });
+  const swirl = part(new THREE.RingGeometry(0.1, 0.2, 20, 1, 0, 4), '#ffffff', [0, 0, 0], [1, 1, 1], [0, 0, 0], { glow: true, opacity: 0.8, double: true });
+  for (const m of [ring, ring2, disc, swirl]) m.userData.own = true;
+  const door = group(disc, swirl, ring, ring2); door.position.y = 0.62;
+  const floor = part(new THREE.CircleGeometry(0.5, 32), '#b07cff', [0, 0.01, 0], [1, 1, 1], [-Math.PI / 2, 0, 0], { glow: true, opacity: 0.35 });
+  floor.userData.own = true;
+  const glow = glowSprite('#c9a0ff', 2.2, 0.6); glow.position.y = 0.6;
+  const label = textPlane('EXIT', 0.5, 0.2, '#3b1a6b', '#ffffff'); label.position.y = 1.2; label.userData.own = true;
+  const whole = group(floor, door, glow, ...(label ? [label] : [])); whole.scale.setScalar(1.5);
+  return { whole, ring, ring2, swirl, glow };
+}
 function makeCreature(g, M) {
   const eyeMat = new THREE.MeshBasicMaterial({ color: '#ffe14d' });
   const body = new THREE.Group(), root = group(body);
@@ -8994,6 +9046,14 @@ function draw3D() {
         it.whole.rotation.y = time / 40;
       });
     }
+  }
+  const portal = portalSpot();
+  if (portal) {
+    const m = model('portal', makePortal3D);
+    m.whole.position.set(portal.x * U, 0, portal.y * U);
+    m.ring.rotation.z = time / 25; m.ring2.rotation.z = -time / 18;
+    m.swirl.rotation.z = time / 12;
+    m.glow.material.opacity = 0.5 + Math.sin(time / 8) * 0.2;
   }
   for (const c of coinsOnGround) { const m = model(c, () => makeThing('coin')); m.whole.position.set(c.x * U, 0, c.y * U); m.whole.rotation.y = c.spin; }
   for (const b of bombs) {

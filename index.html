@@ -28,6 +28,14 @@ canvas{display:block;width:100vw;height:100vh;height:100dvh}
 #musicBtn{position:fixed;right:calc(max(16px,env(safe-area-inset-right)) + 86px);bottom:max(16px,env(safe-area-inset-bottom));width:76px;height:76px;border-radius:16px;border:3px solid #00000099;background:#3a2a1cdd;color:#ffe14d;font:700 26px "Pixelify Sans",sans-serif;cursor:pointer;line-height:1;z-index:2}
 #saveBtn{position:fixed;right:max(16px,env(safe-area-inset-right));bottom:calc(max(16px,env(safe-area-inset-bottom)) + 86px);width:76px;height:76px;border-radius:16px;border:3px solid #00000099;background:#3a2a1cdd;color:#ffe14d;font:700 26px "Pixelify Sans",sans-serif;cursor:pointer;line-height:1;z-index:2}
 #saveBtn small{display:block;font-size:12px;color:#fff;opacity:.7;margin-top:3px}
+#loadBtn{position:fixed;right:max(16px,env(safe-area-inset-right));bottom:calc(max(16px,env(safe-area-inset-bottom)) + 172px);width:76px;height:76px;border-radius:16px;border:3px solid #00000099;background:#3a2a1cdd;color:#ffe14d;font:700 26px "Pixelify Sans",sans-serif;cursor:pointer;line-height:1;z-index:2}
+#loadBtn small{display:block;font-size:12px;color:#fff;opacity:.7;margin-top:3px}
+#loadTitleBtn{margin:14px 6px 0;font:700 17px "Pixelify Sans",sans-serif;padding:8px 20px;border-radius:12px;border:3px solid #5a3a1e;background:#ffe9a8;color:#3b2412;cursor:pointer}
+#saveList{max-height:min(60vh,460px);overflow-y:auto;margin:8px 0 12px}
+.slot-save{display:block;width:100%;margin-bottom:8px;padding:9px 12px;background:#fff8e1;color:#3b2412;text-align:left;border:3px solid #5a3a1e;border-radius:12px;font:500 14px "Pixelify Sans",sans-serif;cursor:pointer}
+.slot-save b{display:block;font-size:17px;font-weight:700}
+.slot-save .t{display:block;font-size:13px;opacity:.75}
+.slot-save i{display:block;font-style:normal;opacity:.75;margin-top:2px}
 #newGameBtn{margin-top:14px;font:700 17px "Pixelify Sans",sans-serif;padding:8px 20px;border-radius:12px;border:3px solid #5a3a1e;background:#fff8e1;color:#3b2412;cursor:pointer}
 #newGameBtn[hidden]{display:none}
 #musicBtn small{display:block;font-size:12px;color:#fff;opacity:.7;margin-top:3px}
@@ -82,7 +90,7 @@ canvas{display:block;width:100vw;height:100vh;height:100dvh}
 #titleScreen h2{margin:22px 0 0;font-size:24px;color:#ffe14d;text-shadow:0 3px 0 #000}
 :is(#swordRow,#shieldRow) .blk{display:block;font-size:15px;font-weight:700;color:#9dffa0;margin-top:6px;line-height:1.15}
 #titleScreen .help{margin:16px 0 0;font-size:17px;opacity:.9;text-shadow:0 2px 0 #000}
-body.onTitle .hud:not(#toast),body.onTitle #bar,body.onTitle #viewBtn,body.onTitle #musicBtn,body.onTitle #saveBtn{visibility:hidden}
+body.onTitle .hud:not(#toast),body.onTitle #bar,body.onTitle #viewBtn,body.onTitle #musicBtn,body.onTitle #saveBtn,body.onTitle #loadBtn{visibility:hidden}
 @keyframes float{50%{transform:translateY(-8px)}}
 @keyframes pulse{50%{transform:scale(1.06)}}
 @media (prefers-reduced-motion:reduce){#titleScreen h1,#startBtn{animation:none}}
@@ -118,7 +126,7 @@ body.onTitle .hud:not(#toast),body.onTitle #bar,body.onTitle #viewBtn,body.onTit
   </div>
   <div>
     <button id="startBtn">Start adventure</button><br>
-    <button id="newGameBtn" hidden>New game</button>
+    <button id="loadTitleBtn" hidden>📂 Load a save</button><button id="newGameBtn" hidden>New game</button>
     <p class="help">Drag to walk · tap your items to use them</p>
   </div>
 </div>
@@ -136,9 +144,18 @@ body.onTitle .hud:not(#toast),body.onTitle #bar,body.onTitle #viewBtn,body.onTit
 <canvas id="game"></canvas>
 <button id="musicBtn" title="Music on/off (M)">♪<small>music</small></button>
 <button id="saveBtn" title="Save your game (K)">💾<small>save</small></button>
+<button id="loadBtn" title="Load a saved game (L)">📂<small>load</small></button>
 <button id="viewBtn" title="Switch between 3D and 2D (V)">3D<small>view</small></button>
 <div id="bar"></div>
 
+<div class="back" id="loadScreen" hidden>
+  <div class="panel">
+    <h2>Load a save</h2>
+    <p>Pick a save to go back to. The game saves by itself, and every time you press 💾 or beat a dungeon it keeps a copy here.</p>
+    <div id="saveList"></div>
+    <button class="close" id="loadClose">Back</button>
+  </div>
+</div>
 <div class="back" id="shop" hidden>
   <div class="panel">
     <h2>Shop</h2>
@@ -5925,6 +5942,7 @@ function openChest() {
   area.chestOpen = true;
   const d = DUNGEONS[area.index];
   cleared[area.index] = true;
+  setTimeout(() => addSaveSlot('Beat the ' + d.name), 50);   // keep a save of this big moment
   if (d.shieldReward) {                               // a shield dungeon!
     const old = inv.shield;
     inv.shield = Math.max(inv.shield, d.shieldReward);
@@ -6164,6 +6182,7 @@ addEventListener('keydown', (e) => {
   if (k === 'v') setView(!view3d);
   if (k === 'm') music.toggle();
   if (k === 'k') saveGame(true);
+  if (k === 'l') openLoadScreen();
 });
 addEventListener('keyup', (e) => { keys[e.key.toLowerCase()] = false; });
 
@@ -9356,7 +9375,11 @@ function start(saved) {
       $('startBtn').textContent = 'Continue adventure';
       $('newGameBtn').hidden = false;
     }
-    $('startBtn').focus();
+    if (readSaves().length || (saved && saved.fromDisk)) $('loadTitleBtn').hidden = false;
+    let loadNow = false;
+    try { loadNow = sessionStorage.getItem('heroOfQuinnLoadNow') === '1'; sessionStorage.removeItem('heroOfQuinnLoadNow'); } catch (e) {}
+    if (loadNow && continuing) { startGame(); toast('📂 Save loaded!'); }  // you just picked a save: go right in
+    else $('startBtn').focus();
   }
   updateHUD();
   requestAnimationFrame(loop);
@@ -9383,11 +9406,30 @@ function saveData() {
     savedAt: Date.now(),
   };
 }
+const SAVES_KEY = 'heroOfQuinnSaves', MAX_SAVES = 12;
+function readSaves() { try { return JSON.parse(localStorage.getItem(SAVES_KEY) || '[]'); } catch (e) { return []; } }
+// Where are you? (shown in the list of saves)
+function placeName() {
+  if (area.secret !== undefined) return area.name;
+  if (area !== overworld) return `${area.name}, room ${area.room + 1}`;
+  const land = BIOME[Math.floor(hero.y / TILE)]?.[Math.floor(hero.x / TILE)] || 'grass';
+  return { grass: 'the Grasslands', forest: 'the Forest', fire: 'the Volcano Lands', mine: 'the Mines', beach: 'the Beach',
+           dark: 'the Gloomy Lands', snow: 'the Snowfields', swamp: 'the Swamp', desert: 'the Desert' }[land];
+}
+// Keep a copy of this moment in the list of saves
+function addSaveSlot(why) {
+  if (!started || resetting) return;
+  try {
+    const list = readSaves();
+    list.unshift({ why, place: placeName(), data: saveData() });
+    localStorage.setItem(SAVES_KEY, JSON.stringify(list.slice(0, MAX_SAVES)));
+  } catch (e) {}
+}
 function saveGame(manual) {
   if (!started || resetting) return;
   try {
     localStorage.setItem(SAVE_KEY, JSON.stringify(saveData()));
-    if (manual) toast('💾 Game saved! (It also saves by itself every few seconds.)');
+    if (manual) { addSaveSlot('You saved'); toast('💾 Game saved! (Tap 📂 to see all your saves.)'); }
   } catch (e) {
     if (manual) toast("Sorry, this browser won't let the game save here.");
   }
@@ -9396,8 +9438,44 @@ function loadSave() {
   try { return JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); } catch (e) { return null; }
 }
 function eraseSave() {
-  try { localStorage.removeItem(SAVE_KEY); } catch (e) {}
+  try { localStorage.removeItem(SAVE_KEY); } catch (e) {}   // (your list of saves stays, so you can still load one!)
 }
+// ---- The LOAD screen ----
+function saveSummary(d) {
+  const beaten = (d.cleared || []).filter(c => c).length;
+  return `${SWORDS[d.inv?.sword || 0].name} · ${SHIELDS[d.inv?.shield || 0].name} · ${d.inv?.coins || 0} coins · ${beaten}/${DUNGEONS.length} dungeons beaten`;
+}
+function whenText(t) {
+  const d = new Date(t), today = new Date().toDateString() === d.toDateString();
+  return (today ? 'Today' : d.toLocaleDateString()) + ' at ' + d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+}
+let loadWasPaused = false;
+function openLoadScreen() {
+  const list = readSaves(), auto = loadSave();
+  const rows = [];
+  if (auto && auto.x) rows.push({ title: 'Latest (saved by itself)', data: auto });
+  list.forEach((sv, i) => rows.push({ title: `${sv.why} · ${sv.place}`, data: sv.data, i }));
+  $('saveList').innerHTML = rows.length ? rows.map((r, n) =>
+    `<button class="slot-save" data-n="${n}"><b>${r.title}</b><span class="t">${whenText(r.data.savedAt || Date.now())}</span><i>${saveSummary(r.data)}</i></button>`).join('')
+    : '<p>No saves yet! Play for a bit, then press 💾.</p>';
+  $('saveList').rows = rows;
+  loadWasPaused = paused; paused = true; joy.active = false;
+  $('loadScreen').hidden = false;
+}
+$('saveList').addEventListener('click', (e) => {
+  const btn = e.target.closest('.slot-save');
+  if (!btn) return;
+  const chosen = $('saveList').rows[btn.dataset.n].data;
+  if (started) addSaveSlot('Before loading');       // keep where you were, just in case!
+  try {
+    localStorage.setItem(SAVE_KEY, JSON.stringify(chosen));
+    sessionStorage.setItem('heroOfQuinnLoadNow', '1');    // jump straight into the game after reloading
+  } catch (e) {}
+  resetting = true; location.reload();
+});
+$('loadClose').addEventListener('click', () => { $('loadScreen').hidden = true; paused = loadWasPaused; });
+$('loadBtn').addEventListener('click', openLoadScreen);
+$('loadTitleBtn').addEventListener('click', openLoadScreen);
 setInterval(() => saveGame(false), 5000);                                           // save every 5 seconds
 addEventListener('visibilitychange', () => { if (document.hidden) saveGame(false); }); // save when you switch tabs
 addEventListener('pagehide', () => saveGame(false));                                 // save when the tab closes

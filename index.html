@@ -4491,7 +4491,7 @@ const DIFFICULTIES = {
   easy:   { name: 'Easy',   icon: '🌱', hp: 0.6, speed: 0.8,  dmg: 1, safe: 90, count: 0.7, about: 'Weaker, slower monsters and fewer of them. Great for exploring!' },
   normal: { name: 'Normal', icon: '⚔️', hp: 1,   speed: 1,    dmg: 1, safe: 50, count: 1,   about: 'The adventure the way it was made.' },
   hard:   { name: 'Hard',   icon: '💀', hp: 1.5, speed: 1.15, dmg: 2, safe: 40, count: 1.3, about: 'Tougher, faster monsters, more of them, and every hit takes 2 hearts!' },
-  extra:  { name: 'Extra Hard', icon: '🔥', hp: 2.2, speed: 1.3, dmg: 3, safe: 30, count: 1.5, about: 'For true legends only! Monsters are super tough and super fast, and every hit takes 3 hearts!' },
+  extra:  { name: 'Extra Hard', icon: '🔥', hp: 2.2, speed: 1.3, dmg: 3, safe: 30, count: 1.5, about: 'For true legends only! Super tough, super fast monsters, every hit takes 3 hearts, harder side quests, and you must 100% the game (every temple, dive spot and side quest) to face the King!' },
 };
 const MODE_ORDER = ['easy', 'normal', 'hard', 'extra'];
 // Which modes have you beaten the Goblin King on? (kept even if you start a new game)
@@ -4951,7 +4951,19 @@ const LAIR = 5;    // the Goblin King's Lair is dungeon number 5
 const dungeonNeeds = (i) => DUNGEONS[i].needs ?? i - 1;
 // The Goblin King's door stays sealed until you have the Legendary Blade AND the Legendary Shield
 const BEST_SHIELD = SHIELDS.length - 1;
-const lairSealed = () => inv.bestSword < LAST_SWORD || inv.shield < BEST_SHIELD;
+const lairSealed = () => inv.bestSword < LAST_SWORD || inv.shield < BEST_SHIELD || extraMissing().length > 0;
+// EXTRA HARD: you must 100% the game before the King's door opens!
+function extraMissing() {
+  if (difficulty !== 'extra') return [];
+  const out = [], plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
+  const temples = DUNGEONS.map((d, i) => i).filter(i => i !== LAIR && !cleared[i]);
+  if (temples.length) out.push(plural(temples.length, 'temple') + ' (' + temples.map(i => DUNGEONS[i].name).join(', ') + ')');
+  const dives = SECRETS.length - secretsFound.filter(f => f).length;
+  if (dives) out.push(plural(dives, 'dive spot'));
+  const quests = ALL_QUESTS.length - questsDone();
+  if (quests) out.push(plural(quests, 'side quest'));
+  return out;
+}
 const dungeonLocked = (i) => dungeonNeeds(i) >= 0 && !cleared[dungeonNeeds(i)];
 
 // =====================================================
@@ -5473,6 +5485,17 @@ for (const v of VILLAGERS) {
     get: () => v.quests.find(q => questState[q.id] !== 'done') || v.quests[v.quests.length - 1] });
   for (const q of v.quests) {
     q.giver = v;
+    // Extra Hard: side quests are harder! Counting quests need DOUBLE.
+    const baseAsk = q.ask;
+    if (q.count) {
+      const baseNeed = q.need;
+      Object.defineProperty(q, 'need', { get: () => baseNeed * (difficulty === 'extra' ? 2 : 1) });
+      Object.defineProperty(q, 'ask', { get: () => difficulty === 'extra'
+        ? '🔥 ' + baseAsk.replace(new RegExp('\\b' + baseNeed + '\\b'), baseNeed * 2) : baseAsk });
+    } else if (q.items) {
+      Object.defineProperty(q, 'ask', { get: () => difficulty === 'extra'
+        ? '🔥 ' + baseAsk + ' Watch out: in Extra Hard mode, goblin warriors guard every one!' : baseAsk });
+    }
     if (q.count) {
       q.got = () => Math.min(q.need, stats[q.count] - (questBase[q.id] || 0));
       q.progress = () => `${q.what} ${q.got()}/${q.need}`;
@@ -5622,6 +5645,17 @@ function spawnChampions() {
     champ.spot = i;
     overworld.goblins.push(champ,
       makeMonster('warrior', x - TILE, y + TILE), makeMonster('warrior', x + TILE, y - TILE));
+    if (difficulty === 'extra') overworld.goblins.push(   // Extra Hard: twice the guards!
+      makeMonster('warrior', x + TILE, y + TILE), makeMonster('warrior', x - TILE, y - TILE));
+  });
+}
+// Extra Hard: goblin warriors guard the things you need to find for side quests
+function guardItems(q) {
+  if (difficulty !== 'extra' || !q.items) return;
+  q.items.forEach(([tx, ty], i) => {
+    if ((questData.found[q.id] || []).includes(i)) return;
+    const x = tx * TILE + TILE / 2, y = ty * TILE + TILE / 2;
+    overworld.goblins.push(makeMonster('warrior', x - TILE, y), makeMonster('warrior', x + TILE, y));
   });
 }
 
@@ -5724,7 +5758,8 @@ function enterBuilding(b) {
   }
   if (b.kind === 'lair' && lairSealed()) {
     const need = [inv.bestSword < LAST_SWORD ? 'the Legendary Blade' : '', inv.shield < BEST_SHIELD ? 'the Legendary Shield' : ''].filter(n => n).join(' and ');
-    return toast(`Goblin magic seals this door! You need ${need} to break it.`);
+    if (need) return toast(`Goblin magic seals this door! You need ${need} to break it.`);
+    return toast(`🔥 EXTRA HARD: you must 100% the game to break this seal! Still left: ${extraMissing().join(', ')}.`);
   }
   if (!dungeonAreas[i]) dungeonAreas[i] = buildDungeon(i);
   const firstRoom = dungeonAreas[i][0];
@@ -5783,6 +5818,7 @@ function goalText() {
   if (!cleared[6] && inv.shield < 2) return frozenShut() ? 'Goal: melt the ice on the Frost Cavern (snowy northeast) with a fire arrow!'
                                                          : 'Goal: the Frost Cavern, in the snowy northeast';
   if (inv.shield < BEST_SHIELD) return 'Goal: the Sand Pyramid, in the desert down south. The last shield is inside!';
+  if (extraMissing().length) return `🔥 Extra Hard 100%! Still left: ${extraMissing().join(', ')}`;
   return "Goal: the Goblin King's Lair, at the south end";
 }
 
@@ -5801,7 +5837,9 @@ function updateHUD() {
   const lines = active.slice(0, 4).map(q => `★ ${q.title}: ${q.isDone() ? 'done! Go see ' + q.giver.name : q.progress()}`);
   if (active.length > 4) lines.push(`...and ${active.length - 4} more`);
   const dives = inv.tunic ? `Secret dive spots found: ${secretsFound.filter(f => f).length}/${SECRETS.length}<br>` : '';
-  $('quests').innerHTML = `Side quests done: ${questsDone()}/${ALL_QUESTS.length}<br>` + dives + lines.join('<br>');
+  const templesDone = DUNGEONS.filter((d, i) => i !== LAIR && cleared[i]).length;
+  const hundred = difficulty === 'extra' ? `🔥 100%: temples ${templesDone}/${DUNGEONS.length - 1} · dives ${secretsFound.filter(f => f).length}/${SECRETS.length} · quests ${questsDone()}/${ALL_QUESTS.length}<br>` : '';
+  $('quests').innerHTML = hundred + `Side quests done: ${questsDone()}/${ALL_QUESTS.length}<br>` + dives + lines.join('<br>');
   const slots = [
     { use: 'sword',  icon: 'sword',  key: 'Space', count: '',          locked: false },
     ...(ownedSwords().length > 1 ? [{ use: 'swapSword', key: 'Q', count: '⇄', locked: false }] : []),
@@ -6246,6 +6284,7 @@ $('talkBtns').addEventListener('click', (e) => {
     questState[q.id] = 'active';
     if (q.count) questBase[q.id] = stats[q.count];      // only count what you do from NOW on
     if (q.onAccept) q.onAccept();
+    guardItems(q);
     toast(`New quest: ${q.title}!`);
   }
   if (btn.dataset.act === 'claim') {
@@ -9507,7 +9546,9 @@ function start(saved) {
     if (saved.stats) Object.assign(stats, saved.stats);
     if (saved.secretsFound) saved.secretsFound.forEach((f, i) => secretsFound[i] = f);
     if (saved.questBase) Object.assign(questBase, saved.questBase);
+    if (saved.difficulty && DIFFICULTIES[saved.difficulty]) difficulty = saved.difficulty;
     if (questState.pearls === 'active') spawnChampions();
+    for (const q of ALL_QUESTS) if (q.items && questState[q.id] === 'active') guardItems(q);
     if (questState.kitty === 'active' && questData.hasCat) { cat.x = hero.x - 30; cat.y = hero.y; }
     if (saved.inv) Object.assign(inv, saved.inv);
     if (saved.inv && !saved.inv.swords) {               // a save from before you could buy swords back

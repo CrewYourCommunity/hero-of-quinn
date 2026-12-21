@@ -42,6 +42,9 @@ canvas{display:block;width:100vw;height:100vh;height:100dvh}
 #diffBox b{display:block;font:700 20px "Pixelify Sans",sans-serif;margin-bottom:6px;color:#ffe14d}
 #diffRow{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
 #diffRow button.locked{opacity:.6;background:#cfc3a3}
+#diffRow .beat{color:#1f9e3a;font-weight:900;font-size:20px}
+#diffRow button.on .beat{color:#14752a}
+#diffRow button[data-d=extra].on .beat{color:#fff}
 #diffRow button[data-d=extra].on{background:#ff7a1a;color:#fff}
 #diffRow button{text-shadow:none;font:700 17px "Pixelify Sans",sans-serif;padding:8px 14px;border-radius:12px;border:3px solid #5a3a1e;background:#fff8e1;color:#3b2412;cursor:pointer}
 #diffRow button.on{background:#ffe14d;box-shadow:0 0 0 3px #fff inset}
@@ -6015,7 +6018,14 @@ function setDifficulty(d) {
   for (let n = goblinCount() - overworld.goblins.length; n > 0; n--) spawnGoblin(700);   // more monsters on Hard
   for (const b of document.querySelectorAll('#diffRow button')) b.classList.toggle('on', b.dataset.d === d);
   const xb = document.querySelector('#diffRow button[data-d=extra]');
-  if (xb) { xb.textContent = extraUnlocked() ? '🔥 Extra Hard' : '🔒 Extra Hard'; xb.classList.toggle('locked', !extraUnlocked()); }
+  if (xb) xb.classList.toggle('locked', !extraUnlocked());
+  // a check mark next to every mode you've beaten the Goblin King on!
+  for (const b of document.querySelectorAll('#diffRow button')) {
+    const m = DIFFICULTIES[b.dataset.d];
+    const icon = b.dataset.d === 'extra' && !extraUnlocked() ? '🔒' : m.icon;
+    b.innerHTML = `${icon} ${m.name}${beatenModes[b.dataset.d] ? ' <span class="beat">✓</span>' : ''}`;
+    b.title = beatenModes[b.dataset.d] ? `You beat ${m.name} mode!` : '';
+  }
   if ($('diffAbout')) $('diffAbout').textContent = diff().about;
   updateHUD();
 }

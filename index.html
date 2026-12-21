@@ -67,14 +67,16 @@ canvas{display:block;width:100vw;height:100vh;height:100dvh}
 #loreSkip{background:#fff8e1;color:#3b2412;flex:1}
 #loreNext{background:#5a3a1e;color:#fff;flex:2}
 #lore .panel{width:min(560px,100%)}
-#swordRow{display:flex;justify-content:center;gap:10px;margin-top:18px;flex-wrap:wrap}
-#swordRow figure{margin:0;width:136px;padding:10px 8px 10px;background:#0d1a10d9;border:2px solid #ffffff40;border-radius:14px;text-align:center}
-#swordRow img{width:60px;height:60px;display:block;margin:0 auto 2px}
-#swordRow figcaption{font-size:17px;font-weight:700;line-height:1.1}
-#swordRow .where{display:block;font-size:13px;color:#ffe14d;font-weight:500;margin-top:3px}
-#swordRow .dmg{display:block;font-size:14px;margin-top:6px}
-#swordRow .pow{display:block;font-size:15px;font-weight:700;color:#7ff0ff;margin-top:6px;line-height:1.15}
-#swordRow .how{display:block;font-size:13px;font-weight:500;color:#d6f6ff;margin-top:2px;line-height:1.2}
+:is(#swordRow,#shieldRow){display:flex;justify-content:center;gap:10px;margin-top:18px;flex-wrap:wrap}
+:is(#swordRow,#shieldRow) figure{margin:0;width:136px;padding:10px 8px 10px;background:#0d1a10d9;border:2px solid #ffffff40;border-radius:14px;text-align:center}
+:is(#swordRow,#shieldRow) img{width:60px;height:60px;display:block;margin:0 auto 2px}
+:is(#swordRow,#shieldRow) figcaption{font-size:17px;font-weight:700;line-height:1.1}
+:is(#swordRow,#shieldRow) .where{display:block;font-size:13px;color:#ffe14d;font-weight:500;margin-top:3px}
+:is(#swordRow,#shieldRow) .dmg{display:block;font-size:14px;margin-top:6px}
+:is(#swordRow,#shieldRow) .pow{display:block;font-size:15px;font-weight:700;color:#7ff0ff;margin-top:6px;line-height:1.15}
+:is(#swordRow,#shieldRow) .how{display:block;font-size:13px;font-weight:500;color:#d6f6ff;margin-top:2px;line-height:1.2}
+#titleScreen h2{margin:22px 0 0;font-size:24px;color:#ffe14d;text-shadow:0 3px 0 #000}
+:is(#swordRow,#shieldRow) .blk{display:block;font-size:15px;font-weight:700;color:#9dffa0;margin-top:6px;line-height:1.15}
 #titleScreen .help{margin:16px 0 0;font-size:17px;opacity:.9;text-shadow:0 2px 0 #000}
 body.onTitle .hud:not(#toast),body.onTitle #bar,body.onTitle #viewBtn,body.onTitle #musicBtn{visibility:hidden}
 @keyframes float{50%{transform:translateY(-8px)}}
@@ -104,8 +106,11 @@ body.onTitle .hud:not(#toast),body.onTitle #bar,body.onTitle #viewBtn,body.onTit
 <div id="titleScreen">
   <div>
     <h1>Hero of<br>Quinn</h1>
-    <p class="tag">Beat 5 temples. Win the Legendary Blade. Defeat the Goblin King.</p>
+    <p class="tag">Beat 5 temples. Win the Legendary Blade. Find all 3 shields. Defeat the Goblin King.</p>
+    <h2>Swords</h2>
     <div id="swordRow"></div>
+    <h2>Shields</h2>
+    <div id="shieldRow"></div>
   </div>
   <div>
     <button id="startBtn">Start adventure</button>
@@ -4864,6 +4869,9 @@ const LAST_SWORD = SWORDS.length - 1;
 const LAIR = 5;    // the Goblin King's Lair is dungeon number 5
 // Which dungeon has to be beaten before this one opens? (-1 = none)
 const dungeonNeeds = (i) => DUNGEONS[i].needs ?? i - 1;
+// The Goblin King's door stays sealed until you have the Legendary Blade AND the Legendary Shield
+const BEST_SHIELD = SHIELDS.length - 1;
+const lairSealed = () => inv.sword < LAST_SWORD || inv.shield < BEST_SHIELD;
 const dungeonLocked = (i) => dungeonNeeds(i) >= 0 && !cleared[dungeonNeeds(i)];
 
 // =====================================================
@@ -5590,8 +5598,10 @@ function enterBuilding(b) {
   if (dungeonLocked(i)) {
     return toast(`This door is locked tight! Beat the ${DUNGEONS[dungeonNeeds(i)].name} first.`);
   }
-  if (b.kind === 'lair' && inv.sword < LAST_SWORD)
-    return toast('Goblin magic seals this door. Only the Legendary Blade can break it!');
+  if (b.kind === 'lair' && lairSealed()) {
+    const need = [inv.sword < LAST_SWORD ? 'the Legendary Blade' : '', inv.shield < BEST_SHIELD ? 'the Legendary Shield' : ''].filter(n => n).join(' and ');
+    return toast(`Goblin magic seals this door! You need ${need} to break it.`);
+  }
   if (!dungeonAreas[i]) dungeonAreas[i] = buildDungeon(i);
   const firstRoom = dungeonAreas[i][0];
   enterArea(firstRoom, firstRoom.startX, firstRoom.startY);
@@ -5631,6 +5641,11 @@ function goalText() {
     return 'Goal: talk to Marina the Fisher on the beach (southeast)';
   }
   if (!cleared[4]) return 'Goal: the Dark Castle, in the gloomy southwest. Take the side path off the west road!';
+  // The King's door needs the Legendary Shield too!
+  if (!cleared[7] && inv.shield < 1) return 'Goal: the Swamp Ruins in the swampy northwest. You need all 3 shields to face the King!';
+  if (!cleared[6] && inv.shield < 2) return frozenShut() ? 'Goal: melt the ice on the Frost Cavern (snowy northeast) with a fire arrow!'
+                                                         : 'Goal: the Frost Cavern, in the snowy northeast';
+  if (inv.shield < BEST_SHIELD) return 'Goal: the Sand Pyramid, in the desert down south. The last shield is inside!';
   return "Goal: the Goblin King's Lair, at the south end";
 }
 
@@ -5878,7 +5893,8 @@ function openChest() {
   $('rewardTitle').textContent = `You found the ${sw.name}!`;
   $('rewardPic').src = SWORD_PICS[d.reward];
   $('rewardText').textContent = d.reward === LAST_SWORD
-    ? `It does ${sw.damage} damage and shoots beams of light. ${powerDetails(d.reward)} His lair is at the south end of the big path.`
+    ? `It does ${sw.damage} damage and shoots beams of light. ${powerDetails(d.reward)} His lair is at the south end of the big path.` +
+      (inv.shield < BEST_SHIELD ? ' But his door also needs the LEGENDARY SHIELD, so find all 3 shield dungeons first!' : '')
     : `It does ${sw.damage} damage. Special power: ${sw.power}! ${powerDetails(d.reward)}. Head back to the stairs and find the next dungeon.` +
       (opened ? ` A new shield dungeon opened too: the ${opened.name}, ${opened.where}!` : '');
   $('reward').hidden = false; $('rewardOk').focus();
@@ -6697,7 +6713,7 @@ function drawLair(sx, sy) {
   ctx.lineTo(sx + w / 2, sy + 10); ctx.lineTo(sx + w / 2 + 9, sy + 24); ctx.lineTo(sx + w / 2 + 20, sy + 14); ctx.lineTo(sx + w / 2 + 18, sy + 34); ctx.fill();
   ctx.fillStyle = '#0d0808'; ctx.beginPath(); ctx.roundRect(sx + TILE + 6, sy + h - 44, TILE - 12, 44, [18, 18, 0, 0]); ctx.fill();
   drawTorch(sx + 2, sy + h - 54); drawTorch(sx + w - TILE - 2, sy + h - 54);
-  if (inv.sword < LAST_SWORD) {                            // magic seal on the door
+  if (lairSealed()) {                                      // magic seal on the door
     ctx.globalAlpha = 0.55 + Math.sin(time / 10) * 0.2;
     ctx.strokeStyle = '#c86bff'; ctx.lineWidth = 4;
     ctx.beginPath(); ctx.moveTo(sx + TILE + 8, sy + h - 40); ctx.lineTo(sx + TILE * 2 - 8, sy + h - 4);
@@ -8332,7 +8348,7 @@ function makeBuilding(b) {
     const seal = group(part(G.box(), '#c86bff', [0, 0.4, 1.06], [0.9, 0.08, 0.02], [0, 0, 0.9], { glow: true, opacity: 0.8 }),
                        part(G.box(), '#c86bff', [0, 0.4, 1.06], [0.9, 0.08, 0.02], [0, 0, -0.9], { glow: true, opacity: 0.8 }));
     g.add(seal);
-    R3.animated.push(() => { seal.visible = inv.sword < LAST_SWORD; });
+    R3.animated.push(() => { seal.visible = lairSealed(); });
   }
   if (b.kind === 'temple') {
     g.add(part(G.box(), '#2a6f7c', [0, 0.06, 0.2], [3.1, 0.14, 2.0]));
@@ -9015,6 +9031,16 @@ function start(saved) {
     `<span class="dmg">Damage: ${sw.damage}</span>` +
     `<span class="pow">${i === 0 ? 'No power' : sw.power}</span>` +
     `<span class="how">${powerDetails(i)}</span></figcaption></figure>`).join('');
+  // ...and the shields!
+  $('shieldRow').innerHTML = SHIELDS.map((sh, i) => {
+    const d = DUNGEONS.find(d => d.shieldReward === i);
+    return `<figure><img src="${SHIELD_PICS[i]}" alt=""><figcaption>${sh.name}` +
+      `<span class="where">${i === 0 ? 'You start with this' : 'Prize from the ' + d.name}</span>` +
+      `<span class="blk">Blocks ${blockPercent(i)} of attacks</span>` +
+      `<span class="how">${sh.bombHurt === 0 ? 'Your own bombs can\'t hurt you!' : 'Your own bombs hurt you: ' + sh.bombHurt}</span>` +
+      (i === SHIELDS.length - 1 ? `<span class="pow">Needed to face the Goblin King!</span>` : '') +
+      `</figcaption></figure>`;
+  }).join('');
   if (saved && saved.x) {
     hero.x = saved.x; hero.y = saved.y;
     if (saved.maxHearts) hero.maxHearts = saved.maxHearts;

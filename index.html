@@ -4446,7 +4446,7 @@ const TILE = 48;           // how big one square of the map is, in pixels
 const MAP_SIZE = 180;      // the world is 180 x 180 squares (it used to be 60 x 60!)
 const MAP_SCALE = MAP_SIZE / 60;   // how much bigger than the first map the world is
 const MID = Math.floor(MAP_SIZE / 2);   // the middle of the world, where Quinn starts
-const GOBLIN_COUNT = Math.round(30 * MAP_SCALE * MAP_SCALE * 0.75);   // how many goblins live out in the world (more in a bigger world)
+const GOBLIN_COUNT = Math.round(30 * MAP_SCALE * MAP_SCALE * 1.15);   // how many monsters roam the world (more in a bigger world)
 // The world was first designed on a 60 x 60 map. These turn those old spots into spots on the bigger map:
 const S = (n) => MID + Math.round((n - 30) * MAP_SCALE);                  // an old square number -> new square number
 const R = (d) => Math.abs(d) <= 2 ? d : Math.round(d * MAP_SCALE);         // an old distance -> new distance (tiny ones stay the same)
@@ -4457,9 +4457,23 @@ const WORLD_SEED = 7;      // change this to get a totally different world!
 //  hp = health, chase = running speed, sees = how far away it spots you
 // =====================================================
 const MONSTERS = {
-  goblin:  { hp: 3,  wander: 1.2, chase: 2.4, sees: 230,  size: 10, scale: 1.2, skin: '#7cc142', shirt: '#6e4a2a', coins: [1, 3],   knock: 1 },
+  goblin:  { name: 'Goblin', hp: 3,  wander: 1.2, chase: 2.4, sees: 230,  size: 10, scale: 1.2, skin: '#7cc142', shirt: '#6e4a2a', coins: [1, 3],   knock: 1 },
   warrior: { hp: 5,  wander: 1.4, chase: 2.9, sees: 300,  size: 10, scale: 1.3, skin: '#5fa83a', shirt: '#8c2b2b', coins: [2, 4],   knock: 1 },
-  archer:  { hp: 3,  wander: 1.2, chase: 2.2, sees: 340,  size: 10, scale: 1.2, skin: '#7cc142', shirt: '#2b5a8c', coins: [2, 4],   knock: 1, shoots: true },
+  archer:  { name: 'Goblin Archer', hp: 3,  wander: 1.2, chase: 2.2, sees: 340,  size: 10, scale: 1.2, skin: '#7cc142', shirt: '#2b5a8c', coins: [2, 4],   knock: 1, shoots: true },
+  // ---- MORE MONSTERS out in the world. They all serve the Goblin King and wear his purple mark! ----
+  //   body = what shape they are (no body = goblin-shaped)   flies = can fly over water
+  slime:    { name: 'Slime',       hp: 2,  wander: 0.8, chase: 1.9, sees: 200, size: 10, scale: 1.1, skin: '#6fd36a', coins: [1, 2], knock: 1.2, body: 'slime' },
+  lavaSlime:{ name: 'Lava Slime',  hp: 5,  wander: 0.8, chase: 2.0, sees: 220, size: 11, scale: 1.2, skin: '#ff6a1a', coins: [2, 4], knock: 1.0, body: 'slime', glowy: true },
+  bogSlime: { name: 'Bog Slime',   hp: 4,  wander: 0.8, chase: 2.0, sees: 220, size: 11, scale: 1.2, skin: '#7a8a3a', coins: [2, 3], knock: 1.0, body: 'slime' },
+  wolf:     { name: 'Wolf',        hp: 4,  wander: 1.6, chase: 3.4, sees: 260, size: 11, scale: 1.2, skin: '#6b6f78', coins: [2, 4], knock: 1.0, body: 'beast' },
+  snowWolf: { name: 'Snow Wolf',   hp: 6,  wander: 1.6, chase: 3.5, sees: 280, size: 11, scale: 1.3, skin: '#e8eef4', coins: [3, 5], knock: 0.9, body: 'beast' },
+  golem:    { name: 'Rock Golem',  hp: 12, wander: 0.7, chase: 1.5, sees: 240, size: 14, scale: 1.7, skin: '#7d7f88', coins: [4, 7], knock: 0.3, body: 'golem' },
+  crab:     { name: 'Crab',        hp: 4,  wander: 1.2, chase: 2.4, sees: 220, size: 11, scale: 1.2, skin: '#e0573a', coins: [2, 3], knock: 0.9, body: 'crab' },
+  scorpion: { name: 'Scorpion',    hp: 6,  wander: 1.3, chase: 2.9, sees: 260, size: 11, scale: 1.3, skin: '#a8742e', coins: [3, 5], knock: 0.8, body: 'crab', stinger: true },
+  bat:      { name: 'Bat',         hp: 2,  wander: 2.0, chase: 3.2, sees: 260, size: 9,  scale: 1.0, skin: '#4a3a5a', coins: [1, 3], knock: 1.3, body: 'bat', flies: true },
+  skeleton: { name: 'Skeleton Archer', hp: 4, wander: 1.1, chase: 2.2, sees: 340, size: 10, scale: 1.2, skin: '#ece6d6', shirt: '#4a4455', pants: '#d8d0bc', coins: [2, 4], knock: 1, shoots: true, skull: true, noEars: true },
+  imp:      { name: 'Fire Imp',    hp: 3,  wander: 1.6, chase: 3.3, sees: 260, size: 9,  scale: 1.0, skin: '#d8402a', shirt: '#3a1a1a', pants: '#a8301e', coins: [2, 3], knock: 1.2, horns: true, tail: true },
+  mummyKid: { name: 'Mummy',       hp: 6,  wander: 0.9, chase: 2.0, sees: 240, size: 10, scale: 1.25, skin: '#d9cfa8', shirt: '#bfb08a', pants: '#cfc39a', coins: [3, 5], knock: 0.8, wrapped: true, noEars: true },
   // Marina's HARD side quest: huge gold goblins guarding her stolen pearls
   champion:{ hp: 35, wander: 1.3, chase: 2.8, sees: 280,  size: 13, scale: 1.7, skin: '#d9b13a', shirt: '#3b2a5a', coins: [6, 10],  knock: 0.5, horns: true, champion: true },
   // BOSSES: one at the end of each dungeon
@@ -5122,7 +5136,7 @@ function blocked(x, y, size, canSwim) {
 // We try left/right and up/down separately, so you can slide along walls.
 // Quinn can swim, but monsters never can!
 function moveWithWalls(thing, dx, dy) {
-  const swim = thing === hero;
+  const swim = thing === hero || (thing.type && MONSTERS[thing.type].flies);   // bats fly over water
   let hitWall = false;
   if (!blocked(thing.x + dx, thing.y, thing.size, swim)) thing.x += dx; else hitWall = true;
   if (!blocked(thing.x, thing.y + dy, thing.size, swim)) thing.y += dy; else hitWall = true;
@@ -5491,13 +5505,31 @@ let goblins = overworld.goblins;          // the monsters in the area we're in
 let coinsOnGround = overworld.coins;
 const dungeonAreas = DUNGEONS.map(() => null);
 
-// Put a goblin on a random grass square out in the world, far from the hero
+// Which monsters live in each land (bigger number = more common)
+const LAND_MONSTERS = {
+  grass:  { goblin: 5, slime: 3, archer: 1, wolf: 1 },
+  forest: { goblin: 3, wolf: 3, archer: 2, slime: 1 },
+  fire:   { imp: 3, lavaSlime: 3, goblin: 1 },
+  mine:   { golem: 2, bat: 2, goblin: 2 },
+  beach:  { crab: 4, goblin: 2 },
+  dark:   { skeleton: 4, bat: 3, goblin: 1 },
+  snow:   { snowWolf: 4, goblin: 2 },
+  swamp:  { bogSlime: 3, bat: 2, goblin: 2 },
+  desert: { scorpion: 4, mummyKid: 2, goblin: 1 },
+};
+function pickMonster(land) {
+  const list = Object.entries(LAND_MONSTERS[land] || LAND_MONSTERS.grass);
+  let r = Math.random() * list.reduce((sum, [, n]) => sum + n, 0);
+  for (const [type, n] of list) { r -= n; if (r < 0) return type; }
+  return 'goblin';
+}
+// Put a monster on a random grass square out in the world, far from the hero
 function spawnGoblin(minDist) {
   for (let tries = 0; tries < 200; tries++) {
     const tx = Math.floor(Math.random() * MAP_SIZE), ty = Math.floor(Math.random() * MAP_SIZE);
     const x = tx * TILE + TILE / 2, y = ty * TILE + TILE / 2;
     if (overworld.tiles[ty][tx] === GRASS && Math.hypot(x - hero.x, y - hero.y) > minDist) {
-      overworld.goblins.push(makeMonster('goblin', x, y)); return;
+      overworld.goblins.push(makeMonster(pickMonster(BIOME[ty][tx]), x, y)); return;
     }
   }
 }
@@ -5949,8 +5981,8 @@ $('rewardOk').addEventListener('click', () => { $('reward').hidden = true; pause
 // =====================================================
 const LORE = [
   { pic: 'land',    text: 'Long ago, the land of Quinn was a happy place. The fields were green, the rivers sparkled, and the shopkeeper sold way too many potions.' },
-  { pic: 'goblins', text: 'Then one dark night, goblins poured out of the hills. Hundreds of them! With clubs! And really bad breath!' },
-  { pic: 'king',    text: 'Their leader is the Goblin King. His magic crown makes him so tough that no normal sword can even scratch him.' },
+  { pic: 'goblins', text: 'Then one dark night, goblins poured out of the hills. Hundreds of them! With clubs! And really bad breath! Slimes, wolves, skeletons and stranger beasts came with them.' },
+  { pic: 'king',    text: 'They all bow to the Goblin King and wear his purple mark. His magic crown makes him so tough that no normal sword can even scratch him.' },
   { pic: 'swords',  text: 'But the heroes of old hid five magic swords in five temples, each stronger than the last. The final one is the Legendary Blade.' },
   { pic: 'hero',    text: 'You are Quinn: a young hero with a rusty old sword, a trusty shield, and a LOT of courage. Find the swords. Defeat the Goblin King. Save the land!' },
 ];
@@ -6268,11 +6300,16 @@ function update(step) {
 
   // ---- Monsters ----
   const newMonsters = [];
+  if (!window.metMonsters) window.metMonsters = new Set(['goblin']);
   for (const g of [...goblins]) {
     const M = MONSTERS[g.type];
     const distX = hero.x - g.x, distY = hero.y - g.y;
     const dist = Math.hypot(distX, distY);
     g.chasing = dist < M.sees;
+    if (g.chasing && area === overworld && M.name && !metMonsters.has(g.type)) {    // first time you meet this kind!
+      metMonsters.add(g.type);
+      toast(`${M.name === 'Goblin' ? 'A Goblin' : 'A ' + M.name}! It wears the Goblin King's purple mark.`);
+    }
     if (g.burn > 0) {                                  // burning! lose 1 health every so often
       g.burn -= step; g.burnTick -= step;
       if (g.burnTick <= 0) { g.burnTick = 60; hurtGoblin(g, BURN_DAMAGE, 0, 0, 'fire'); if (g.hp <= 0) continue; }
@@ -6337,7 +6374,7 @@ function update(step) {
 
   // New goblins show up far away now and then (only outside)
   respawnTimer += step;
-  if (area === overworld && respawnTimer > 600 && overworld.goblins.length < GOBLIN_COUNT) { respawnTimer = 0; spawnGoblin(700); }
+  if (area === overworld && respawnTimer > 240 && overworld.goblins.length < GOBLIN_COUNT) { respawnTimer = 0; spawnGoblin(700); }
 
   // ---- Your arrows ----
   for (const a of [...arrows]) {
@@ -7072,6 +7109,71 @@ function drawCat(sx, sy) {
   ctx.restore();
 }
 
+// The Goblin King's mark: every monster wears one to show they serve him
+function kingsMark(x, y, s) {
+  circle(x, y, 3.6 * s, '#5b2a7a');
+  ctx.fillStyle = '#f2c230';
+  ctx.beginPath(); ctx.moveTo(x - 2.2 * s, y + 1.4 * s); ctx.lineTo(x - 2.4 * s, y - 1.8 * s); ctx.lineTo(x - 1 * s, y - 0.4 * s); ctx.lineTo(x, y - 2.2 * s);
+  ctx.lineTo(x + 1 * s, y - 0.4 * s); ctx.lineTo(x + 2.4 * s, y - 1.8 * s); ctx.lineTo(x + 2.2 * s, y + 1.4 * s); ctx.fill();
+}
+// Monsters that aren't goblin-shaped (drawn facing right, feet at 0)
+function drawCreatureBody(g, M, swing) {
+  const eye = g.chasing ? '#ff2a2a' : '#ffe14d', t = g.walkTimer;
+  if (M.body === 'slime') {                          // a bouncy blob
+    const squish = Math.sin(t * 1.3) * 0.18;
+    if (M.glowy) { ctx.globalAlpha = 0.35; circle(0, -9, 15, '#ffb347'); ctx.globalAlpha = 1; }
+    ctx.fillStyle = M.skin; ctx.beginPath(); ctx.ellipse(0, -9 * (1 + squish), 12 * (1 - squish / 2), 9 * (1 + squish), 0, Math.PI, 0); ctx.lineTo(12, 0); ctx.lineTo(-12, 0); ctx.fill();
+    ctx.fillStyle = 'rgba(255,255,255,.45)'; ctx.beginPath(); ctx.ellipse(-4, -13 * (1 + squish), 3, 2, -0.5, 0, Math.PI * 2); ctx.fill();
+    circle(3, -10 * (1 + squish), 2.2, '#1b1b1b'); circle(8, -10 * (1 + squish), 2.2, '#1b1b1b');
+    circle(3.5, -10.5 * (1 + squish), 0.9, eye); circle(8.5, -10.5 * (1 + squish), 0.9, eye);
+    kingsMark(0, -4, 0.8);
+  }
+  if (M.body === 'beast') {                          // a wolf on four legs
+    ctx.fillStyle = M.skin;
+    for (const [lx, k] of [[-8, 1], [-4, -1], [4, 1], [8, -1]]) ctx.fillRect(lx - 1.5, -9, 3, 9 + swing * 2 * k);
+    ctx.beginPath(); ctx.ellipse(0, -13, 12, 6, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(-11, -14); ctx.quadraticCurveTo(-20, -20 + swing * 3, -18, -12); ctx.lineTo(-11, -11); ctx.fill();   // tail
+    circle(12, -19, 6, M.skin);                                                                                                 // head
+    ctx.beginPath(); ctx.moveTo(14, -21); ctx.lineTo(22, -17); ctx.lineTo(15, -15); ctx.fill();                                 // snout
+    ctx.beginPath(); ctx.moveTo(8, -23); ctx.lineTo(9, -30); ctx.lineTo(12, -24); ctx.fill();                                   // ears
+    ctx.beginPath(); ctx.moveTo(12, -24); ctx.lineTo(14, -30); ctx.lineTo(15, -23); ctx.fill();
+    circle(21.5, -17.5, 1.4, '#1b1b1b'); circle(14, -20, 1.6, eye);
+    ctx.fillStyle = '#5b2a7a'; ctx.fillRect(6, -17, 3, 7); kingsMark(8, -10, 0.6);                                             // collar
+  }
+  if (M.body === 'golem') {                          // a walking pile of rocks
+    ctx.fillStyle = '#5f6168';
+    ctx.fillRect(-8, -10, 6, 10 + swing * 2); ctx.fillRect(2, -10, 6, 10 - swing * 2);
+    ctx.fillStyle = M.skin; ctx.beginPath(); ctx.roundRect(-12, -32, 24, 23, 5); ctx.fill();
+    ctx.fillStyle = '#9a9ca6'; ctx.beginPath(); ctx.roundRect(-8, -42, 16, 12, 4); ctx.fill();
+    circle(-15, -22 + swing * 2, 6, '#6d6f78'); circle(15, -22 - swing * 2, 6, '#6d6f78');
+    circle(-4, -24, 2, '#d08a3a'); circle(5, -15, 2.4, '#7a9a4a');
+    circle(-2, -37, 2, eye); circle(4, -37, 2, eye);
+    ctx.fillStyle = '#5b2a7a'; ctx.fillRect(-12, -27, 24, 4); kingsMark(0, -25, 0.9);                                          // purple sash
+  }
+  if (M.body === 'crab') {                           // crabs and scorpions
+    ctx.strokeStyle = M.skin; ctx.lineWidth = 2;
+    for (const k of [-1, 1]) for (let i = 0; i < 3; i++) { ctx.beginPath(); ctx.moveTo(k * 6, -6); ctx.lineTo(k * (12 + i * 2), -1 + (i % 2 ? swing : -swing) * 2); ctx.stroke(); }
+    ctx.fillStyle = M.skin; ctx.beginPath(); ctx.ellipse(0, -8, 11, 6, 0, 0, Math.PI * 2); ctx.fill();
+    for (const k of [-1, 1]) { circle(k * 14, -12, 4.5, M.skin); ctx.fillStyle = '#00000044'; ctx.fillRect(k * 14 - 1, -15, 2, 5); }   // claws
+    if (M.stinger) {                                 // the scorpion's curly tail
+      ctx.strokeStyle = M.skin; ctx.lineWidth = 3.5; ctx.beginPath(); ctx.moveTo(-8, -9); ctx.quadraticCurveTo(-18, -26, -4, -28 + swing); ctx.stroke();
+      ctx.fillStyle = '#3a2a1a'; ctx.beginPath(); ctx.moveTo(-4, -31 + swing); ctx.lineTo(2, -27 + swing); ctx.lineTo(-4, -25 + swing); ctx.fill();
+    }
+    ctx.strokeStyle = M.skin; ctx.lineWidth = 1.5;
+    for (const k of [-1, 1]) { ctx.beginPath(); ctx.moveTo(k * 3, -12); ctx.lineTo(k * 4, -17); ctx.stroke(); circle(k * 4, -18, 2, eye); }
+    kingsMark(0, -8, 0.7);
+  }
+  if (M.body === 'bat') {                            // flaps up in the air
+    const fly = -26 + Math.sin(t * 0.8) * 3, flap = Math.sin(t * 2.5) * 8;
+    ctx.fillStyle = M.skin;
+    for (const k of [-1, 1]) { ctx.beginPath(); ctx.moveTo(k * 4, fly); ctx.lineTo(k * 18, fly - 6 + flap); ctx.lineTo(k * 14, fly + 2); ctx.lineTo(k * 10, fly - 1 + flap / 2); ctx.lineTo(k * 6, fly + 4); ctx.fill(); }
+    circle(0, fly, 6, M.skin);
+    ctx.beginPath(); ctx.moveTo(-4, fly - 4); ctx.lineTo(-3, fly - 11); ctx.lineTo(-1, fly - 5); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(4, fly - 4); ctx.lineTo(3, fly - 11); ctx.lineTo(1, fly - 5); ctx.fill();
+    circle(-2, fly - 1, 1.5, eye); circle(2.5, fly - 1, 1.5, eye);
+    kingsMark(0, fly + 4, 0.5);
+  }
+}
 function drawGoblin(g, sx, sy) {
   const M = MONSTERS[g.type];
   if (g.flash > 0 && Math.floor(g.flash / 3) % 2) return;   // blink when hit
@@ -7081,7 +7183,9 @@ function drawGoblin(g, sx, sy) {
   oval(0, 0, 10 * M.scale, 3.5 * M.scale, 'rgba(0,0,0,.25)');   // shadow
   ctx.scale(g.facing * M.scale, M.scale);
   ctx.translate(0, -Math.abs(swing) * 2);
-  ctx.fillStyle = '#3f6b22';                         // legs
+  if (M.body) drawCreatureBody(g, M, swing);         // slimes, wolves, golems, crabs, bats...
+  else {
+  ctx.fillStyle = M.pants || '#3f6b22';              // legs
   ctx.fillRect(-6, -9, 4, 8 + swing * 2);
   ctx.fillRect(2, -9, 4, 8 - swing * 2);
   ctx.fillStyle = M.shirt;                           // shirt / armor
@@ -7097,10 +7201,22 @@ function drawGoblin(g, sx, sy) {
     ctx.fillRect(-1.5, -14, 3, 14); circle(0, -15, 4, '#5a3a1e'); ctx.restore();
   }
   circle(9, -14, 3.5, M.skin);                       // hand
+  if (!M.crown) kingsMark(0, -16, 1);                // the Goblin King's purple mark
+  if (M.tail) {                                      // imps have a pointy tail
+    ctx.strokeStyle = M.skin; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(-6, -10); ctx.quadraticCurveTo(-18, -8 + swing * 3, -16, -22); ctx.stroke();
+    ctx.fillStyle = M.skin; ctx.beginPath(); ctx.moveTo(-16, -26); ctx.lineTo(-19, -20); ctx.lineTo(-13, -21); ctx.fill();
+  }
   ctx.fillStyle = M.skin;                            // pointy ears
+  if (!M.noEars) {
   ctx.beginPath(); ctx.moveTo(-7, -31); ctx.lineTo(-16, -36); ctx.lineTo(-5, -26); ctx.fill();
   ctx.beginPath(); ctx.moveTo(7, -31); ctx.lineTo(16, -36); ctx.lineTo(5, -26); ctx.fill();
+  }
   circle(0, -29, 9, M.skin);                         // big green head
+  if (M.skull) {                                     // skeletons: dark eye holes and ribs
+    circle(2, -31, 3.4, '#2a2230'); circle(7, -31, 3.4, '#2a2230');
+    ctx.strokeStyle = '#ece6d6'; ctx.lineWidth = 1.5;
+    for (const y of [-19, -15, -11]) { ctx.beginPath(); ctx.moveTo(-6, y); ctx.lineTo(6, y); ctx.stroke(); }
+  }
   if (M.horns) {                                     // the ogre has horns
     ctx.fillStyle = '#e8dcc0';
     ctx.beginPath(); ctx.moveTo(-6, -36); ctx.lineTo(-11, -48); ctx.lineTo(-2, -37); ctx.fill();
@@ -7151,6 +7267,7 @@ function drawGoblin(g, sx, sy) {
     ctx.beginPath(); ctx.moveTo(-7, -36); ctx.lineTo(-8, -46); ctx.lineTo(-3.5, -41); ctx.lineTo(0, -48);
     ctx.lineTo(3.5, -41); ctx.lineTo(8, -46); ctx.lineTo(7, -36); ctx.fill();
     circle(0, -39, 1.6, '#e5394f');
+  }
   }
   ctx.restore();
   if (g.burn > 0) {                                  // flames!
@@ -8566,11 +8683,88 @@ function updateHero3D(p) {
 }
 
 const GOBLIN_LOOKS = { pants: '#3f6b22' };
+// The Goblin King's mark in 3D: a purple badge with a little gold crown
+function kingsMark3D(x, y, z, s) {
+  return group(part(G.cyl(), '#5b2a7a', [x, y, z], [0.07 * s, 0.02 * s, 0.07 * s], [Math.PI / 2, 0, 0]),
+               part(G.cone(), '#f2c230', [x, y + 0.005, z + 0.015 * s], [0.035 * s, 0.05 * s, 0.01 * s], [0, 0, 0], { glow: true }));
+}
+// Monsters that aren't goblin-shaped
+function makeCreature(g, M) {
+  const eyeMat = new THREE.MeshBasicMaterial({ color: '#ffe14d' });
+  const body = new THREE.Group(), root = group(body);
+  root.scale.setScalar(M.scale / 1.2);
+  const p = { root, body, eyeMat, creature: M.body };
+  const add = (...a) => { const m = part(...a); body.add(m); return m; };
+  if (M.body === 'slime') {
+    p.blob = add(G.smooth(), M.skin, [0, 0.22, 0], [0.32, 0.26, 0.32], [0, 0, 0], M.glowy ? { glow: true } : {});
+    add(G.smooth(), '#ffffff', [-0.1, 0.36, 0.14], [0.06, 0.04, 0.04], [0, 0, 0], { glow: true, opacity: 0.5 });
+    for (const s of [-1, 1]) { add(G.smooth(), '#1b1b1b', [s * 0.09, 0.3, 0.27], [0.05, 0.06, 0.03]); add(G.smooth(), eyeMat, [s * 0.09, 0.31, 0.295], [0.02, 0.02, 0.01]); }
+    body.add(kingsMark3D(0, 0.14, 0.3, 1));
+    if (M.glowy) { const gl = glowSprite('#ffb347', 1.2, 0.5); gl.position.y = 0.25; body.add(gl); }
+  }
+  if (M.body === 'beast') {
+    add(G.smooth(), M.skin, [0, 0.36, 0], [0.16, 0.15, 0.3]);
+    add(G.smooth(), M.skin, [0, 0.5, 0.3], [0.13, 0.12, 0.13]);
+    add(G.cone(), M.skin, [0, 0.48, 0.45], [0.06, 0.14, 0.06], [Math.PI / 2, 0, 0]);
+    add(G.smooth(), '#1b1b1b', [0, 0.49, 0.52], [0.025, 0.025, 0.02]);
+    for (const s of [-1, 1]) { add(G.cone(), M.skin, [s * 0.07, 0.63, 0.27], [0.04, 0.1, 0.03]); add(G.smooth(), eyeMat, [s * 0.06, 0.54, 0.41], [0.022, 0.022, 0.01]); }
+    p.legs = [[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([sx, sz]) => { const l = part(G.cyl(), M.skin, [0, -0.13, 0], [0.04, 0.26, 0.04]); const pivot = group(l); pivot.position.set(sx * 0.09, 0.28, sz * 0.18); body.add(pivot); return pivot; });
+    p.tail = group(part(G.cone(), M.skin, [0, 0, -0.12], [0.05, 0.24, 0.05], [-Math.PI / 2 - 0.5, 0, 0])); p.tail.position.set(0, 0.42, -0.26); body.add(p.tail);
+    add(G.cyl(), '#5b2a7a', [0, 0.46, 0.2], [0.12, 0.03, 0.12], [0.5, 0, 0]);          // purple collar
+    body.add(kingsMark3D(0, 0.38, 0.3, 0.8));
+  }
+  if (M.body === 'golem') {
+    add(G.box(), M.skin, [0, 0.62, 0], [0.52, 0.48, 0.36]);
+    add(G.box(), '#9a9ca6', [0, 0.98, 0.02], [0.3, 0.24, 0.26]);
+    add(G.box(), '#5b2a7a', [0, 0.66, 0], [0.54, 0.08, 0.38]);                          // purple sash
+    body.add(kingsMark3D(0, 0.66, 0.2, 1.2));
+    add(G.smooth(), '#d08a3a', [-0.12, 0.5, 0.18], [0.05, 0.05, 0.02]); add(G.smooth(), '#7a9a4a', [0.15, 0.78, 0.18], [0.06, 0.04, 0.02]);
+    for (const s of [-1, 1]) add(G.smooth(), eyeMat, [s * 0.07, 1.0, 0.155], [0.035, 0.03, 0.01]);
+    p.arms = [-1, 1].map(s => { const a = group(part(G.box(), '#6d6f78', [0, -0.22, 0], [0.16, 0.42, 0.16])); a.position.set(s * 0.36, 0.8, 0); body.add(a); return a; });
+    p.legs = [-1, 1].map(s => { const l = group(part(G.box(), '#5f6168', [0, -0.18, 0], [0.16, 0.36, 0.18])); l.position.set(s * 0.13, 0.38, 0); body.add(l); return l; });
+  }
+  if (M.body === 'crab') {
+    add(G.smooth(), M.skin, [0, 0.18, 0], [0.26, 0.12, 0.2]);
+    p.legs = [];
+    for (const s of [-1, 1]) {
+      for (let i = 0; i < 3; i++) { const l = group(part(G.cyl(), M.skin, [s * 0.1, -0.05, 0], [0.02, 0.22, 0.02], [0, 0, s * 1.0])); l.position.set(s * 0.2, 0.16, -0.1 + i * 0.1); body.add(l); p.legs.push(l); }
+      add(G.smooth(), M.skin, [s * 0.26, 0.2, 0.22], [0.09, 0.07, 0.1]);                  // claws
+      add(G.cone(), M.skin, [s * 0.24, 0.22, 0.32], [0.04, 0.08, 0.04], [Math.PI / 2, 0, 0]);
+      add(G.cyl(), M.skin, [s * 0.06, 0.3, 0.14], [0.015, 0.12, 0.015]);                  // eye stalks
+      add(G.smooth(), eyeMat, [s * 0.06, 0.37, 0.14], [0.03, 0.03, 0.03]);
+    }
+    if (M.stinger) {
+      [[0, 0.28, -0.22, 0.07], [0, 0.42, -0.24, 0.065], [0, 0.54, -0.16, 0.06], [0, 0.58, -0.04, 0.055]].forEach(([x, y, z, r]) => add(G.smooth(), M.skin, [x, y, z], [r, r, r]));
+      add(G.cone(), '#3a2a1a', [0, 0.54, 0.04], [0.035, 0.1, 0.035], [Math.PI * 0.7, 0, 0]);
+    }
+    body.add(kingsMark3D(0, 0.2, 0.2, 0.8));
+  }
+  if (M.body === 'bat') {
+    p.fly = new THREE.Group(); p.fly.position.y = 0.95; body.add(p.fly);
+    p.fly.add(part(G.smooth(), M.skin, [0, 0, 0], [0.13, 0.13, 0.13]));
+    for (const s of [-1, 1]) {
+      p.fly.add(part(G.cone(), M.skin, [s * 0.06, 0.15, 0], [0.03, 0.09, 0.02]));
+      p.fly.add(part(G.smooth(), eyeMat, [s * 0.05, 0.02, 0.12], [0.022, 0.022, 0.01]));
+    }
+    p.wings = [-1, 1].map(s => { const w = group(part(G.box(), M.skin, [s * 0.22, 0, 0], [0.38, 0.02, 0.22])); p.fly.add(w); w.userData.side = s; return w; });
+    p.fly.add(kingsMark3D(0, -0.06, 0.12, 0.6));
+  }
+  return p;
+}
+function animCreature(p, g, moving) {
+  const t = g.walkTimer;
+  if (p.blob) { const sq = Math.sin(t * 1.3) * 0.15; p.blob.scale.set(0.32 * (1 - sq / 2), 0.26 * (1 + sq), 0.32 * (1 - sq / 2)); }
+  if (p.creature === 'beast') { p.legs.forEach((l, i) => { l.rotation.x = moving ? Math.sin(t + (i % 2 ? Math.PI : 0) + (i > 1 ? Math.PI / 2 : 0)) * 0.6 : 0; }); p.tail.rotation.y = Math.sin(time / 6) * 0.4; }
+  if (p.creature === 'golem') { const sw = moving ? Math.sin(t) * 0.4 : 0; p.arms[0].rotation.x = sw; p.arms[1].rotation.x = -sw; p.legs[0].rotation.x = -sw; p.legs[1].rotation.x = sw; }
+  if (p.creature === 'crab') p.legs.forEach((l, i) => { l.rotation.x = moving ? Math.sin(t * 2 + i) * 0.4 : 0; });
+  if (p.fly) { p.fly.position.y = 0.95 + Math.sin(t * 0.8) * 0.06; p.wings.forEach(w => { w.rotation.z = w.userData.side * Math.sin(t * 2.5) * 0.6; }); }
+}
 function makeGoblin(g) {
   const M = MONSTERS[g.type];
-  const p = makePerson({ skin: M.skin, shirt: M.shirt, pants: GOBLIN_LOOKS.pants, eyes: '#ffe14d', size: M.scale / 1.25 });
+  if (M.body) return finishMonster(makeCreature(g, M));
+  const p = makePerson({ skin: M.skin, shirt: M.shirt, pants: M.pants || GOBLIN_LOOKS.pants, eyes: '#ffe14d', size: M.scale / 1.25 });
   p.head.scale.setScalar(1.12);
-  for (const s of [-1, 1]) p.head.add(part(G.cone(), M.skin, [s * 0.27, 0.06, 0], [0.07, 0.28, 0.05], [0, 0, -s * 1.25]));    // pointy ears
+  if (!M.noEars) for (const s of [-1, 1]) p.head.add(part(G.cone(), M.skin, [s * 0.27, 0.06, 0], [0.07, 0.28, 0.05], [0, 0, -s * 1.25]));    // pointy ears
   p.head.add(part(G.box(), '#2b1a0e', [0, -0.1, 0.205], [0.12, 0.02, 0.02]));                                                   // grumpy mouth
   if (M.shoots) p.armR.add(part(new THREE.TorusGeometry(0.22, 0.02, 4, 12, Math.PI), '#a0662f', [0.05, -0.28, 0.05], [1, 1, 1], [0, Math.PI / 2, -Math.PI / 2]));
   else p.armR.add(group(part(G.cyl(), '#5a3a1e', [0, 0.1, 0], [0.03, 0.34, 0.03]), part(G.ball(), '#5a3a1e', [0, 0.28, 0], [0.08, 0.08, 0.08])).translateY(-0.28).rotateX(-1.2));
@@ -8580,6 +8774,12 @@ function makeGoblin(g) {
   if (M.plume) { p.head.add(part(G.half(), '#9aa1ad', [0, 0.03, 0], [0.24, 0.22, 0.24])); p.head.add(part(G.ball(), '#d8323a', [0, 0.3, -0.06], [0.05, 0.08, 0.16], [0.4, 0, 0])); }
   if (g.type === 'brute') { p.head.add(part(G.half(), '#6d6f7a', [0, 0.04, 0], [0.235, 0.2, 0.235])); p.head.add(part(G.cone(), '#6d6f7a', [0, 0.28, 0], [0.03, 0.12, 0.03])); }
   if (g.type === 'warrior') p.head.add(part(G.cyl(), '#c8323a', [0, 0.08, 0], [0.225, 0.05, 0.225]));
+  if (!M.crown) p.body.add(kingsMark3D(0, 0.55, 0.15, 1));                              // the Goblin King's mark
+  if (M.skull) {                                                                          // skeletons: eye holes and ribs
+    for (const s of [-1, 1]) p.head.add(part(G.smooth(), '#2a2230', [s * 0.08, 0.02, 0.19], [0.065, 0.065, 0.03]));
+    for (const y of [0.4, 0.48]) p.body.add(part(G.box(), '#ece6d6', [0, y, 0.15], [0.3, 0.025, 0.02]));
+  }
+  if (M.tail) { const tl = part(G.cone(), M.skin, [0, 0.3, -0.22], [0.04, 0.3, 0.04], [-2.2, 0, 0]); p.body.add(tl); }
   if (M.wrapped) {                                      // bandages
     for (const y of [0.42, 0.56, 0.7]) p.body.add(part(G.box(), '#a89a72', [0, y, 0], [0.44, 0.03, 0.3], [0, 0, 0.15]));
     for (const y of [-0.08, 0.06]) p.head.add(part(G.cyl(), '#a89a72', [0, y, 0], [0.225, 0.03, 0.225], [0.2, 0, 0]));
@@ -8596,6 +8796,9 @@ function makeGoblin(g) {
       part(G.ball(), '#e5394f', [0, 0.02, 0.16], [0.035, 0.035, 0.02]));
     p.crown.position.y = 0.24; p.head.add(p.crown);
   }
+  return finishMonster(p);
+}
+function finishMonster(p) {
   // fire, vines and bubbles (hidden until a sword power hits!)
   p.flames = group(...[0, 1, 2].map(i => part(G.cone(), i % 2 ? '#ffd23f' : '#ff6a10', [(i - 1) * 0.18, 0, 0], [0.08, 0.22, 0.08], [0, 0, 0], { glow: true })));
   p.vines = group(...[0, 1, 2].map(i => part(G.ring(), '#2e9e3a', [0, 0.08 + i * 0.12, 0], [0.26, 0.26, 0.26], [Math.PI / 2, 0, 0])),
@@ -8614,7 +8817,7 @@ function updateGoblin3D(p, g) {
   const moving = Math.hypot(dx, dz) > 0.004;
   if (g.chasing) turnTowards(p.root, Math.atan2(hero.x - g.x, hero.y - g.y));
   else if (moving) turnTowards(p.root, Math.atan2(dx, dz));
-  walkAnim(p, Math.sin(g.walkTimer), moving);
+  if (p.creature) animCreature(p, g, moving); else walkAnim(p, Math.sin(g.walkTimer), moving);
   p.root.visible = !(g.flash > 0 && Math.floor(g.flash / 3) % 2);
   p.eyeMat.color.set(g.chasing ? '#ff2a2a' : '#ffe14d');
   if (p.crown) p.crown.visible = !g.noCrown;

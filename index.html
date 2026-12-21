@@ -71,6 +71,8 @@ canvas{display:block;width:100vw;height:100vh;height:100dvh}
 .buy span{flex:1}
 .buy b{display:flex;align-items:center;gap:6px}
 .buy:disabled{opacity:.45}
+#shopItems{max-height:min(62vh,560px);overflow-y:auto;padding-right:4px}
+.buy img{flex:none}
 .close{width:100%;padding:10px;background:#5a3a1e;color:#fff}
 #titleScreen{position:fixed;inset:0;overflow-y:auto;gap:20px;touch-action:pan-y;display:flex;flex-direction:column;align-items:center;justify-content:space-between;text-align:center;color:#fff;padding:max(48px,env(safe-area-inset-top)) 20px max(40px,env(safe-area-inset-bottom));background:linear-gradient(#0b1a10f0,#0b1a1055 38%,#0b1a1000 50%,#0b1a1055 62%,#0b1a10f0)}
 #titleScreen[hidden]{display:none}
@@ -4936,7 +4938,7 @@ const LAIR = 5;    // the Goblin King's Lair is dungeon number 5
 const dungeonNeeds = (i) => DUNGEONS[i].needs ?? i - 1;
 // The Goblin King's door stays sealed until you have the Legendary Blade AND the Legendary Shield
 const BEST_SHIELD = SHIELDS.length - 1;
-const lairSealed = () => inv.sword < LAST_SWORD || inv.shield < BEST_SHIELD;
+const lairSealed = () => inv.bestSword < LAST_SWORD || inv.shield < BEST_SHIELD;
 const dungeonLocked = (i) => dungeonNeeds(i) >= 0 && !cleared[dungeonNeeds(i)];
 
 // =====================================================
@@ -5091,7 +5093,7 @@ const ICONS = {
 // =====================================================
 //  YOUR STUFF (the inventory)
 // =====================================================
-const inv = { coins: 0, sword: 0, shield: 0, tunic: false, bow: false, arrows: 0, bombs: 0, potions: 0, fireBow: false, fireArrows: 0, arrowType: 'normal' };
+const inv = { coins: 0, sword: 0, bestSword: 0, swords: [true, false, false, false, false, false], shield: 0, tunic: false, bow: false, arrows: 0, bombs: 0, potions: 0, fireBow: false, fireArrows: 0, arrowType: 'normal' };
 const cleared = DUNGEONS.map(() => false);   // which dungeons you've beaten
 const bossHearts = [];   // which bosses already gave you a bonus heart
 
@@ -5109,7 +5111,23 @@ const SHOP_ITEMS = [
     canBuy: () => true, buy: () => { inv.bombs += 3; } },
   { name: '3 potions (each heals 3 hearts)', icon: 'potion', price: 4,
     canBuy: () => true, buy: () => { inv.potions += 3; } },
+  // Swords you've unlocked can be bought back here! (The Legendary Blade is too special to sell.)
+  ...[5, 20, 35, 50, 65].map((price, i) => ({ sword: i, price,
+    show: () => inv.bestSword > i,                     // only once you've unlocked a better sword
+    name: () => inv.swords[i] ? `${SWORDS[i].name} (you have it)` : `${SWORDS[i].name}: ${SWORDS[i].power}`,
+    canBuy: () => !inv.swords[i],
+    buy: () => { inv.swords[i] = true; toast(`You bought the ${SWORDS[i].name}! Tap ⇄ next to your sword (or press Q) to switch swords.`); } })),
 ];
+// Switch to your next sword (tap ⇄ next to the sword, or press Q)
+function ownedSwords() { return SWORDS.map((_, i) => i).filter(i => inv.swords[i]); }
+function switchSword() {
+  const own = ownedSwords();
+  if (own.length < 2) return toast('You only have one sword. Buy back old swords at the shop!');
+  inv.sword = own[(own.indexOf(inv.sword) + 1) % own.length];
+  const sw = SWORDS[inv.sword];
+  toast(`⚔️ ${sw.name}: ${inv.sword === 0 ? 'no power' : sw.power.toLowerCase()} (damage ${sw.damage})`);
+  updateHUD();
+}
 
 // =====================================================
 //  SETUP: the canvas is what we draw the game on
@@ -5692,7 +5710,7 @@ function enterBuilding(b) {
     return toast(`This door is locked tight! Beat the ${DUNGEONS[dungeonNeeds(i)].name} first.`);
   }
   if (b.kind === 'lair' && lairSealed()) {
-    const need = [inv.sword < LAST_SWORD ? 'the Legendary Blade' : '', inv.shield < BEST_SHIELD ? 'the Legendary Shield' : ''].filter(n => n).join(' and ');
+    const need = [inv.bestSword < LAST_SWORD ? 'the Legendary Blade' : '', inv.shield < BEST_SHIELD ? 'the Legendary Shield' : ''].filter(n => n).join(' and ');
     return toast(`Goblin magic seals this door! You need ${need} to break it.`);
   }
   if (!dungeonAreas[i]) dungeonAreas[i] = buildDungeon(i);
@@ -5773,14 +5791,16 @@ function updateHUD() {
   $('quests').innerHTML = `Side quests done: ${questsDone()}/${ALL_QUESTS.length}<br>` + dives + lines.join('<br>');
   const slots = [
     { use: 'sword',  icon: 'sword',  key: 'Space', count: '',          locked: false },
+    ...(ownedSwords().length > 1 ? [{ use: 'swapSword', key: 'Q', count: '⇄', locked: false }] : []),
     { use: 'bow',    icon: 'bow',    key: 'F',     count: inv.bow ? (fireMode() ? inv.fireArrows : inv.arrows) : '', locked: !inv.bow, fire: fireMode() },
     ...(inv.fireBow ? [{ use: 'switch', icon: fireMode() ? 'fireArrow' : 'arrow', key: 'R', count: '⇄', locked: false }] : []),
     { use: 'bomb',   icon: 'bomb',   key: 'B',     count: inv.bombs,   locked: inv.bombs === 0 },
     { use: 'potion', icon: 'potion', key: 'P',     count: inv.potions, locked: inv.potions === 0 },
   ];
   $('bar').innerHTML = slots.map(s =>
-    `<button class="slot${s.locked ? ' locked' : ''}${s.fire ? ' fire' : ''}" data-use="${s.use}" aria-label="${s.use === 'switch' ? 'switch arrows' : s.use}">` +
-    `${s.use === 'sword' ? `<img src="${SWORD_PICS[inv.sword]}" alt="" width="50" height="50">` : ICONS[s.icon]}` +
+    `<button class="slot${s.locked ? ' locked' : ''}${s.fire ? ' fire' : ''}" data-use="${s.use}" aria-label="${s.use === 'switch' ? 'switch arrows' : s.use === 'swapSword' ? 'switch swords' : s.use}">` +
+    `${s.use === 'sword' ? `<img src="${SWORD_PICS[inv.sword]}" alt="" width="50" height="50">`
+      : s.use === 'swapSword' ? `<img src="${SWORD_PICS[ownedSwords()[(ownedSwords().indexOf(inv.sword) + 1) % ownedSwords().length]]}" alt="" width="40" height="40" style="opacity:.8">` : ICONS[s.icon]}` +
     `<span class="k">${s.key}</span><span class="n">${s.count}</span></button>`).join('');
 }
 
@@ -5803,6 +5823,7 @@ function useItem(name) {
   if (name === 'sword') swingSword();
   if (name === 'bow') shootArrow();
   if (name === 'switch') switchArrows();
+  if (name === 'swapSword') switchSword();
   if (name === 'bomb') dropBomb();
   if (name === 'potion') drinkPotion();
 }
@@ -6014,7 +6035,10 @@ function openChest() {
     return;
   }
   const opened = DUNGEONS.find(n => n.shieldReward && n.needs === area.index);
-  inv.sword = Math.max(inv.sword, d.reward);
+  if (d.reward > inv.bestSword) {                     // a new sword! your old one goes back to the shop
+    inv.swords[inv.bestSword] = false; inv.bestSword = d.reward;
+  }
+  inv.swords[d.reward] = true; inv.sword = d.reward;
   const sw = SWORDS[d.reward];
   paused = true; joy.active = false;
   $('rewardTitle').textContent = `You found the ${sw.name}!`;
@@ -6022,7 +6046,7 @@ function openChest() {
   $('rewardText').textContent = d.reward === LAST_SWORD
     ? `It does ${sw.damage} damage and shoots beams of light. ${powerDetails(d.reward)} His lair is at the south end of the big path.` +
       (inv.shield < BEST_SHIELD ? ' But his door also needs the LEGENDARY SHIELD, so find all 3 shield dungeons first!' : '')
-    : `It does ${sw.damage} damage. Special power: ${sw.power}! ${powerDetails(d.reward)}. Head back to the stairs and find the next dungeon.` +
+    : `It does ${sw.damage} damage. Special power: ${sw.power}! ${powerDetails(d.reward)}. Your old sword went back to the shop: you can buy it back any time and switch swords with ⇄. Use the magic portal to go outside and find the next dungeon.` +
       (opened ? ` A new shield dungeon opened too: the ${opened.name}, ${opened.where}!` : '');
   $('reward').hidden = false; $('rewardOk').focus();
   updateHUD();
@@ -6121,9 +6145,12 @@ function openShop() {
 }
 function renderShop() {
   $('shopItems').innerHTML = SHOP_ITEMS.map((item, i) => {
+    if (item.show && !item.show()) return '';
     const ok = item.canBuy() && inv.coins >= item.price;
-    return `<button class="buy" data-i="${i}"${ok ? '' : ' disabled'}>${ICONS[item.icon]}` +
-      `<span>${item.name}${item.canBuy() ? '' : ' ✓'}</span><b>${item.price}<i class="coin"></i></b></button>`;
+    const pic = item.sword !== undefined ? `<img src="${SWORD_PICS[item.sword]}" alt="" width="40" height="40">` : ICONS[item.icon];
+    const name = typeof item.name === 'function' ? item.name() : item.name;
+    return `<button class="buy" data-i="${i}"${ok ? '' : ' disabled'}>${pic}` +
+      `<span>${name}${item.canBuy() ? '' : ' ✓'}</span><b>${item.price}<i class="coin"></i></b></button>`;
   }).join('');
 }
 $('shopItems').addEventListener('click', (e) => {
@@ -6235,6 +6262,7 @@ addEventListener('keydown', (e) => {
   if (k === ' ') { e.preventDefault(); useItem('sword'); }
   if (k === 'f') useItem('bow');
   if (k === 'r') useItem('switch');
+  if (k === 'q') useItem('swapSword');
   if (k === 'b') useItem('bomb');
   if (k === 'p') useItem('potion');
   if (k === 'v') setView(!view3d);
@@ -9452,6 +9480,9 @@ function start(saved) {
     if (questState.pearls === 'active') spawnChampions();
     if (questState.kitty === 'active' && questData.hasCat) { cat.x = hero.x - 30; cat.y = hero.y; }
     if (saved.inv) Object.assign(inv, saved.inv);
+    if (saved.inv && !saved.inv.swords) {               // a save from before you could buy swords back
+      inv.bestSword = inv.sword; inv.swords = SWORDS.map((_, i) => i === inv.sword);
+    }
     if (saved.cleared) saved.cleared.forEach((c, i) => cleared[i] = c);
     if (saved.caveOpen) { overworld.tiles[CAVE.doorY][CAVE.doorX] = PATH; mapVersion++; }
     if (saved.iceOpen) { overworld.tiles[FROST.doorY][FROST.doorX] = PATH; mapVersion++; }

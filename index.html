@@ -26,6 +26,10 @@ canvas{display:block;width:100vw;height:100vh;height:100dvh}
 #cutscene{z-index:6}
 #viewBtn{position:fixed;right:max(16px,env(safe-area-inset-right));bottom:max(16px,env(safe-area-inset-bottom));width:76px;height:76px;border-radius:16px;border:3px solid #00000099;background:#3a2a1cdd;color:#ffe14d;font:700 22px "Pixelify Sans",sans-serif;cursor:pointer;line-height:1}
 #musicBtn{position:fixed;right:calc(max(16px,env(safe-area-inset-right)) + 86px);bottom:max(16px,env(safe-area-inset-bottom));width:76px;height:76px;border-radius:16px;border:3px solid #00000099;background:#3a2a1cdd;color:#ffe14d;font:700 26px "Pixelify Sans",sans-serif;cursor:pointer;line-height:1;z-index:2}
+#saveBtn{position:fixed;right:max(16px,env(safe-area-inset-right));bottom:calc(max(16px,env(safe-area-inset-bottom)) + 86px);width:76px;height:76px;border-radius:16px;border:3px solid #00000099;background:#3a2a1cdd;color:#ffe14d;font:700 26px "Pixelify Sans",sans-serif;cursor:pointer;line-height:1;z-index:2}
+#saveBtn small{display:block;font-size:12px;color:#fff;opacity:.7;margin-top:3px}
+#newGameBtn{margin-top:14px;font:700 17px "Pixelify Sans",sans-serif;padding:8px 20px;border-radius:12px;border:3px solid #5a3a1e;background:#fff8e1;color:#3b2412;cursor:pointer}
+#newGameBtn[hidden]{display:none}
 #musicBtn small{display:block;font-size:12px;color:#fff;opacity:.7;margin-top:3px}
 #viewBtn small{display:block;font-size:12px;color:#fff;opacity:.7;margin-top:3px}
 #titleScreen,.back{z-index:5}
@@ -78,7 +82,7 @@ canvas{display:block;width:100vw;height:100vh;height:100dvh}
 #titleScreen h2{margin:22px 0 0;font-size:24px;color:#ffe14d;text-shadow:0 3px 0 #000}
 :is(#swordRow,#shieldRow) .blk{display:block;font-size:15px;font-weight:700;color:#9dffa0;margin-top:6px;line-height:1.15}
 #titleScreen .help{margin:16px 0 0;font-size:17px;opacity:.9;text-shadow:0 2px 0 #000}
-body.onTitle .hud:not(#toast),body.onTitle #bar,body.onTitle #viewBtn,body.onTitle #musicBtn{visibility:hidden}
+body.onTitle .hud:not(#toast),body.onTitle #bar,body.onTitle #viewBtn,body.onTitle #musicBtn,body.onTitle #saveBtn{visibility:hidden}
 @keyframes float{50%{transform:translateY(-8px)}}
 @keyframes pulse{50%{transform:scale(1.06)}}
 @media (prefers-reduced-motion:reduce){#titleScreen h1,#startBtn{animation:none}}
@@ -113,7 +117,8 @@ body.onTitle .hud:not(#toast),body.onTitle #bar,body.onTitle #viewBtn,body.onTit
     <div id="shieldRow"></div>
   </div>
   <div>
-    <button id="startBtn">Start adventure</button>
+    <button id="startBtn">Start adventure</button><br>
+    <button id="newGameBtn" hidden>New game</button>
     <p class="help">Drag to walk · tap your items to use them</p>
   </div>
 </div>
@@ -130,6 +135,7 @@ body.onTitle .hud:not(#toast),body.onTitle #bar,body.onTitle #viewBtn,body.onTit
 <div class="hud" id="toast"></div>
 <canvas id="game"></canvas>
 <button id="musicBtn" title="Music on/off (M)">♪<small>music</small></button>
+<button id="saveBtn" title="Save your game (K)">💾<small>save</small></button>
 <button id="viewBtn" title="Switch between 3D and 2D (V)">3D<small>view</small></button>
 <div id="bar"></div>
 
@@ -6024,7 +6030,8 @@ function startGame() {
   $('titleScreen').hidden = true; $('lore').hidden = true;
   document.body.classList.remove('onTitle');
 }
-$('startBtn').addEventListener('click', showLore);
+let continuing = false;    // true when there's a saved game to go back to
+$('startBtn').addEventListener('click', () => continuing ? startGame() : showLore());
 $('loreNext').addEventListener('click', loreNext);
 $('loreSkip').addEventListener('click', startGame);
 
@@ -6136,7 +6143,7 @@ $('retry').addEventListener('click', () => {
   $('dead').hidden = true; paused = false;
 });
 let resetting = false;
-$('again').addEventListener('click', () => { resetting = true; location.reload(); });
+$('again').addEventListener('click', () => { eraseSave(); resetting = true; location.reload(); });
 
 // =====================================================
 //  CONTROLS: keyboard + touch joystick + item buttons
@@ -6156,11 +6163,21 @@ addEventListener('keydown', (e) => {
   if (k === 'p') useItem('potion');
   if (k === 'v') setView(!view3d);
   if (k === 'm') music.toggle();
+  if (k === 'k') saveGame(true);
 });
 addEventListener('keyup', (e) => { keys[e.key.toLowerCase()] = false; });
 
 $('viewBtn').addEventListener('click', () => setView(!view3d));
 $('musicBtn').addEventListener('click', () => music.toggle());
+$('saveBtn').addEventListener('click', () => saveGame(true));
+// "New game" needs two taps, so you don't erase your save by accident
+let newGameArmed = 0;
+$('newGameBtn').addEventListener('click', () => {
+  if (Date.now() - newGameArmed < 4000) { eraseSave(); resetting = true; location.reload(); return; }
+  newGameArmed = Date.now();
+  $('newGameBtn').textContent = 'Tap again to erase your save!';
+  setTimeout(() => { $('newGameBtn').textContent = 'New game'; }, 4000);
+});
 $('bar').addEventListener('pointerdown', (e) => {
   const btn = e.target.closest('.slot');
   if (btn) { e.preventDefault(); useItem(btn.dataset.use); }
@@ -9319,16 +9336,38 @@ function start(saved) {
     if (saved.cleared) saved.cleared.forEach((c, i) => cleared[i] = c);
     if (saved.caveOpen) { overworld.tiles[CAVE.doorY][CAVE.doorX] = PATH; mapVersion++; }
     if (saved.iceOpen) { overworld.tiles[FROST.doorY][FROST.doorX] = PATH; mapVersion++; }
+    if (saved.view3d === false) setView(false);
+    // Were you inside a dungeon or a secret spot? Go right back there!
+    const w = saved.where;
+    if (w && w.dungeon !== undefined && DUNGEONS[w.dungeon]) {
+      if (!dungeonAreas[w.dungeon]) dungeonAreas[w.dungeon] = buildDungeon(w.dungeon);
+      const room = dungeonAreas[w.dungeon][w.room];
+      if (room) enterArea(room, w.x, w.y);
+    } else if (w && w.secret !== undefined && SECRETS[w.secret]) {
+      if (!secretAreas[w.secret]) secretAreas[w.secret] = buildSecret(w.secret);
+      enterArea(secretAreas[w.secret], w.x, w.y);
+    }
   }
   lastSquare = Math.floor(hero.x / TILE) + ',' + Math.floor(hero.y / TILE);
-  if (saved && saved.started) startGame();   // skip the title if we were already playing
-  else $('startBtn').focus();
+  if (saved && saved.started && !saved.fromDisk) startGame();   // claude.ai reload: jump right back in
+  else {
+    if (saved && saved.fromDisk && saved.started) {               // a saved game: offer to continue it
+      continuing = true;
+      $('startBtn').textContent = 'Continue adventure';
+      $('newGameBtn').hidden = false;
+    }
+    $('startBtn').focus();
+  }
   updateHUD();
   requestAnimationFrame(loop);
 }
 // Remember your progress if the page reloads
-window.claude?.hot?.snapshot(() => {
-  if (resetting) return {};
+// =====================================================
+//  SAVING: the game saves itself every few seconds (and when you leave the tab),
+//  in your browser's own storage, so it's still there when you come back!
+// =====================================================
+const SAVE_KEY = 'heroOfQuinnSave';
+function saveData() {
   const outside = area === overworld;
   const b = outside ? null : area.secret !== undefined ? { doorX: SECRETS[area.secret].tx, doorY: SECRETS[area.secret].ty }
                                                          : BUILDINGS.find(b => b.dungeon === area.index);
@@ -9337,10 +9376,42 @@ window.claude?.hot?.snapshot(() => {
     x: outside ? hero.x : b.doorX * TILE + TILE / 2, y: outside ? hero.y : b.doorY * TILE + TILE / 2,
     hearts: hero.hearts, maxHearts: hero.maxHearts, bossHearts, questState, questData, stats, questBase, inv, cleared, started,
     caveOpen: overworld.tiles[CAVE.doorY][CAVE.doorX] !== CRACKED, mapSize: MAP_SIZE,
-    iceOpen: !frozenShut(),
+    iceOpen: !frozenShut(), view3d,
+    // exactly where you are, even inside a dungeon room or a secret dive spot
+    where: outside ? null : area.secret !== undefined ? { secret: area.secret, x: hero.x, y: hero.y }
+                                                      : { dungeon: area.index, room: area.room, x: hero.x, y: hero.y },
+    savedAt: Date.now(),
   };
-});
-window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude?.hot?.data ?? {});
+}
+function saveGame(manual) {
+  if (!started || resetting) return;
+  try {
+    localStorage.setItem(SAVE_KEY, JSON.stringify(saveData()));
+    if (manual) toast('💾 Game saved! (It also saves by itself every few seconds.)');
+  } catch (e) {
+    if (manual) toast("Sorry, this browser won't let the game save here.");
+  }
+}
+function loadSave() {
+  try { return JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); } catch (e) { return null; }
+}
+function eraseSave() {
+  try { localStorage.removeItem(SAVE_KEY); } catch (e) {}
+}
+setInterval(() => saveGame(false), 5000);                                           // save every 5 seconds
+addEventListener('visibilitychange', () => { if (document.hidden) saveGame(false); }); // save when you switch tabs
+addEventListener('pagehide', () => saveGame(false));                                 // save when the tab closes
+
+// Remember your progress if the page reloads on claude.ai
+window.claude?.hot?.snapshot(() => resetting ? {} : saveData());
+// Start the game: use claude.ai's reload memory if there is some, otherwise the save in this browser
+function startWith(hot) {
+  if (hot && hot.x) return start(hot);
+  const disk = loadSave();
+  if (disk && disk.x) { disk.fromDisk = true; return start(disk); }
+  start({});
+}
+window.claude?.hot?.ready ? window.claude.hot.ready(startWith) : startWith(window.claude?.hot?.data ?? {});
 }
 </script>
 </body>

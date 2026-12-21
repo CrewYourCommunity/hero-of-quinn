@@ -4441,10 +4441,15 @@ const BEAM_RANGE = 400;    // how far the beam flies, in pixels
 const VINE_SECONDS = 6;   // how long the Grass Sword's vines slow enemies down
 const VINE_SLOW = 0.4;    // tangled enemies move at 40% speed
 const BUBBLE_SECONDS = 5;  // how long the Tidal Sword's bubble traps enemies
-const GOBLIN_COUNT = 30;   // how many goblins live out in the world
+const GOBLIN_COUNT = 50;   // how many goblins live out in the world
 
 const TILE = 48;           // how big one square of the map is, in pixels
-const MAP_SIZE = 60;       // the world is 60 x 60 squares
+const MAP_SIZE = 90;       // the world is 90 x 90 squares (it used to be 60 x 60!)
+const MAP_SCALE = MAP_SIZE / 60;   // how much bigger than the first map the world is
+const MID = Math.floor(MAP_SIZE / 2);   // the middle of the world, where Quinn starts
+// The world was first designed on a 60 x 60 map. These turn those old spots into spots on the bigger map:
+const S = (n) => MID + Math.round((n - 30) * MAP_SCALE);                  // an old square number -> new square number
+const R = (d) => Math.abs(d) <= 2 ? d : Math.round(d * MAP_SCALE);         // an old distance -> new distance (tiny ones stay the same)
 const WORLD_SEED = 7;      // change this to get a totally different world!
 
 // =====================================================
@@ -5124,26 +5129,26 @@ function moveWithWalls(thing, dx, dy) {
 
 // ---- Build the outside world ----
 // Ponds: circles of water
-for (let i = 0; i < 8; i++) {
+const AREA_SCALE = MAP_SCALE * MAP_SCALE;   // a bigger world needs more ponds, forests and rocks
+for (let i = 0; i < 8 * AREA_SCALE; i++) {
   const cx = randInt(MAP_SIZE), cy = randInt(MAP_SIZE), size = 2 + random() * 4;
   for (let dy = -6; dy <= 6; dy++)
     for (let dx = -6; dx <= 6; dx++)
       if (dx * dx + dy * dy <= size * size + random() * 4) setTile(cx + dx, cy + dy, WATER);
 }
 // Forests: clumps of trees
-for (let i = 0; i < 35; i++) {
+for (let i = 0; i < 35 * AREA_SCALE; i++) {
   const cx = randInt(MAP_SIZE), cy = randInt(MAP_SIZE);
   for (let j = 0; j < 22; j++) setTile(cx + randInt(9) - 4, cy + randInt(9) - 4, TREE);
 }
 // Rocks sprinkled around
-for (let i = 0; i < 90; i++) setTile(randInt(MAP_SIZE), randInt(MAP_SIZE), ROCK);
+for (let i = 0; i < 90 * AREA_SCALE; i++) setTile(randInt(MAP_SIZE), randInt(MAP_SIZE), ROCK);
 // A wall of trees around the edge of the world
 for (let i = 0; i < MAP_SIZE; i++) {
   setTile(i, 0, TREE); setTile(i, MAP_SIZE - 1, TREE);
   setTile(0, i, TREE); setTile(MAP_SIZE - 1, i, TREE);
 }
 // Two dirt paths crossing in the middle (bridges where they cross water)
-const MID = Math.floor(MAP_SIZE / 2);
 for (let i = 1; i < MAP_SIZE - 1; i++) {
   setTile(i, MID, getTile(i, MID) === WATER ? BRIDGE : PATH);
   setTile(MID, i, getTile(MID, i) === WATER ? BRIDGE : PATH);
@@ -5154,36 +5159,42 @@ for (let dy = -3; dy <= 3; dy++)
     if (dx !== 0 && dy !== 0) setTile(MID + dx, MID + dy, GRASS);
 
 // A big OCEAN in the southeast, for the Ocean Temple
-const LAKE_X = MID + 13, LAKE_Y = MID + 13, OCEAN_R = 8.2;
-for (let dy = -9; dy <= 9; dy++)
-  for (let dx = -9; dx <= 9; dx++)
+const LAKE_X = MID + R(13), LAKE_Y = MID + R(13), OCEAN_R = 8.2 * MAP_SCALE;
+for (let dy = -14; dy <= 14; dy++)
+  for (let dx = -14; dx <= 14; dx++)
     if (Math.hypot(dx, dy) <= OCEAN_R) setTile(LAKE_X + dx, LAKE_Y + dy, WATER);
 
 // =====================================================
 //  LANDS (biomes): each temple has its own kind of land around it
 // =====================================================
 function biomeAt(tx, ty) {
-  if (Math.hypot(tx - LAKE_X, ty - LAKE_Y) < OCEAN_R + 2.6) return 'beach';    // sandy beach around the ocean
-  if (ty < 14 && Math.abs(tx - MID) < 15) return 'forest';                     // thick forest up north
-  if (tx < 14 && Math.abs(ty - MID) < 10) return 'fire';                       // volcano lands in the west
-  if (tx > 45 && Math.abs(ty - MID) < 12) return 'mine';                       // rocky mine lands in the east
-  if (tx < 17 && ty > 42) return 'dark';                                         // gloomy lands around the Dark Castle
-  if (tx >= 46 && ty <= 16) return 'snow';                                       // snowy lands in the northeast
-  if (tx <= 14 && ty <= 17) return 'swamp';                                      // a muddy swamp in the northwest
-  if (tx >= 19 && tx <= 27 && ty >= 46) return 'desert';                         // a hot desert down south
+  if (Math.hypot(tx - LAKE_X, ty - LAKE_Y) < OCEAN_R + R(2.6)) return 'beach'; // sandy beach around the ocean
+  if (ty < S(14) && Math.abs(tx - MID) < R(15)) return 'forest';               // thick forest up north
+  if (tx < S(14) && Math.abs(ty - MID) < R(10)) return 'fire';                 // volcano lands in the west
+  if (tx > S(45) && Math.abs(ty - MID) < R(12)) return 'mine';                 // rocky mine lands in the east
+  if (tx < S(17) && ty > S(42)) return 'dark';                                   // gloomy lands around the Dark Castle
+  if (tx >= S(46) && ty <= S(16)) return 'snow';                                 // snowy lands in the northeast
+  if (tx <= S(14) && ty <= S(17)) return 'swamp';                                // a muddy swamp in the northwest
+  if (tx >= S(19) && tx <= S(27) && ty >= S(46)) return 'desert';                // a hot desert down south
   return 'grass';
 }
 // A side path down to the Dark Castle in the southwest
-const CASTLE_X = 9, CASTLE_Y = 49;      // the square in front of its door
-for (let y = MID + 1; y <= CASTLE_Y + 1; y++) setTile(6, y, [WATER, LAVA].includes(getTile(6, y)) ? BRIDGE : PATH);
-for (let x = 6; x <= CASTLE_X; x++) setTile(x, CASTLE_Y + 1, getTile(x, CASTLE_Y + 1) === WATER ? BRIDGE : PATH);
+const CASTLE_X = S(9), CASTLE_Y = S(49);      // the square in front of its door
+const CASTLE_PATH_X = S(6);
+for (let y = MID + 1; y <= CASTLE_Y + 1; y++) setTile(CASTLE_PATH_X, y, [WATER, LAVA].includes(getTile(CASTLE_PATH_X, y)) ? BRIDGE : PATH);
+for (let x = CASTLE_PATH_X; x <= CASTLE_X; x++) setTile(x, CASTLE_Y + 1, getTile(x, CASTLE_Y + 1) === WATER ? BRIDGE : PATH);
 // Paths to the three SHIELD dungeons
 const pathTile = (x, y) => setTile(x, y, getTile(x, y) === WATER ? BRIDGE : PATH);
-for (let y = 8; y < MID; y++) pathTile(51, y);                      // north from the east road to the Frost Cavern
-for (let y = 8; y < MID; y++) pathTile(9, y);                       // north from the west road to the Swamp Ruins
-for (let x = 7; x <= 9; x++) pathTile(x, 8);
-for (let x = 22; x < MID; x++) pathTile(x, 53);                     // west from the south road to the Sand Pyramid
-pathTile(22, 52);
+// Where the shield dungeons stand (top-left square of each building)
+const ICE_SPOT = [S(50), S(5)], SWAMP_SPOT = [S(6), S(5)], PYRAMID_SPOT = [S(21), S(50)];
+{
+  const iceDoor = ICE_SPOT[0] + 1, swampDoor = SWAMP_SPOT[0] + 1, swampRoad = S(9), pyrDoor = PYRAMID_SPOT[0] + 1, pyrRow = S(53);
+  for (let y = ICE_SPOT[1] + 3; y < MID; y++) pathTile(iceDoor, y);          // north from the east road to the Frost Cavern
+  for (let y = SWAMP_SPOT[1] + 3; y < MID; y++) pathTile(swampRoad, y);       // north from the west road to the Swamp Ruins
+  for (let x = swampDoor; x <= swampRoad; x++) pathTile(x, SWAMP_SPOT[1] + 3);
+  for (let x = pyrDoor; x < MID; x++) pathTile(x, pyrRow);                    // west from the south road to the Sand Pyramid
+  for (let y = PYRAMID_SPOT[1] + 3; y <= pyrRow; y++) pathTile(pyrDoor, y);
+}
 const BIOME = [];
 const genHash = (x, y) => ((x * 73856093) ^ (y * 19349663)) >>> 0;
 for (let y = 0; y < MAP_SIZE; y++) {
@@ -5209,16 +5220,16 @@ for (let y = 0; y < MAP_SIZE; y++) {
 // ---- Buildings: each is 3 squares wide and 2 tall, with a door in front ----
 // The temples sit at the ends of the big paths (and one down a side path).
 const BUILDINGS = [
-  { kind: 'shop',   x: MID + 2,        y: MID - 5 },
+  { kind: 'shop',   x: MID + 2,        y: MID - R(5) },
   { kind: 'forest', x: MID - 1,        y: 2,            dungeon: 0 },
   { kind: 'fire',   x: 2,              y: MID - 2,      dungeon: 2 },
   { kind: 'mine',   x: MAP_SIZE - 5,   y: MID - 2,      dungeon: 1 },
   { kind: 'castle', x: CASTLE_X - 1,   y: CASTLE_Y - 2, dungeon: 4 },   // in the gloomy southwest
   { kind: 'lair',   x: MID - 1,        y: MAP_SIZE - 5, dungeon: 5 },
   { kind: 'temple', x: LAKE_X - 1,     y: LAKE_Y - 1,   dungeon: 3 },   // in the middle of the ocean!
-  { kind: 'ice',     x: 50,            y: 5,            dungeon: 6 },   // Frost Cavern (snowy northeast)
-  { kind: 'swamp',   x: 6,             y: 5,            dungeon: 7 },   // Swamp Ruins (swampy northwest)
-  { kind: 'pyramid', x: 21,            y: 50,           dungeon: 8 },   // Sand Pyramid (desert, south)
+  { kind: 'ice',     x: ICE_SPOT[0],     y: ICE_SPOT[1],     dungeon: 6 },   // Frost Cavern (snowy northeast)
+  { kind: 'swamp',   x: SWAMP_SPOT[0],   y: SWAMP_SPOT[1],   dungeon: 7 },   // Swamp Ruins (swampy northwest)
+  { kind: 'pyramid', x: PYRAMID_SPOT[0], y: PYRAMID_SPOT[1], dungeon: 8 },   // Sand Pyramid (desert, south)
 ];
 for (const b of BUILDINGS) {
   b.doorX = b.x + 1; b.doorY = b.y + 2;           // the square in front of the door
@@ -5252,18 +5263,18 @@ const questBase = {};     // what each stat was when you accepted the quest
 // Every villager has a LIST of quests. Finish one and they give you the next!
 // Quest kinds:  count: 'stat' + need   |   items: [spots to find]   |   check: () => true when done   |   deliver: 'Villager Name'
 const VILLAGERS = [
-  { name: 'Farmer Fern', look: 'farmer', tx: MID - 5, ty: MID + 3, quests: [
+  { name: 'Farmer Fern', look: 'farmer', tx: MID - R(5), ty: MID + R(3), quests: [
     { id: 'crops', title: 'Goblin Trouble', count: 'goblins', need: 10, what: 'goblins beaten',
       ask: 'Goblins keep stomping on my carrots! Could you defeat 10 goblins out here in the fields?',
       rewardText: '20 coins + 2 potions', reward: () => { inv.coins += 20; inv.potions += 2; },
       thanks: 'My carrots are safe! Here, take these. You earned them!' },
     { id: 'mushrooms', title: 'Mushroom Soup', item: 'mushroom', what: 'mushrooms',
-      items: [[MID - 10, MID + 8], [MID - 17, MID + 16], [MID - 8, MID + 15], [MID - 19, MID + 6], [MID - 13, MID + 21]],
+      items: [[MID - R(10), MID + R(8)], [MID - R(17), MID + R(16)], [MID - R(8), MID + R(15)], [MID - R(19), MID + R(6)], [MID - R(13), MID + R(21)]],
       ask: 'I want to make my famous mushroom soup! Can you find 5 red mushrooms in the forests to the southwest?',
       rewardText: '3 potions', reward: () => { inv.potions += 3; },
       thanks: 'Mmm, smell that! Here, my soup potions heal you right up.',
       after: 'Thanks to you, my carrots AND my soup are the best in Quinn.' } ] },
-  { name: 'Little Pip', look: 'kid', tx: MID + 6, ty: MID - 2, quests: [
+  { name: 'Little Pip', look: 'kid', tx: MID + R(6), ty: MID - R(2), quests: [
     { id: 'kitty', title: 'Lost Kitty',
       progress: () => questData.hasCat ? 'bring Whiskers to Pip' : 'find Whiskers (north path)',
       isDone: () => questData.hasCat,
@@ -5277,7 +5288,7 @@ const VILLAGERS = [
       rewardText: '15 coins', reward: () => { inv.coins += 15; },
       thanks: 'He liked it? YAY! Here, you can have my piggy bank coins.',
       after: 'Whiskers says meow. That means thank you.' } ] },
-  { name: 'Old Bram', look: 'old', tx: MID - 5, ty: MID - 4, quests: [
+  { name: 'Old Bram', look: 'old', tx: MID - R(5), ty: MID - R(4), quests: [
     { id: 'archer', title: "Archer's Test", count: 'arrowHits', need: 5, what: 'arrow hits',
       ask: 'When I was young, I was the best archer in Quinn! Prove your aim: hit monsters with 5 arrows. You will need a bow from the shop.',
       rewardText: '25 arrows + 15 coins', reward: () => { inv.arrows += 25; inv.coins += 15; },
@@ -5287,7 +5298,7 @@ const VILLAGERS = [
       rewardText: '30 arrows + 20 coins', reward: () => { inv.arrows += 30; inv.coins += 20; },
       thanks: 'Four archers! Now you are a true sharpshooter.',
       after: 'Keep practicing that aim, young hero.' } ] },
-  { name: 'Marina the Fisher', look: 'fisher', tx: LAKE_X - 10, ty: LAKE_Y, quests: [
+  { name: 'Marina the Fisher', look: 'fisher', tx: LAKE_X - R(10), ty: LAKE_Y, quests: [
     { id: 'pearls', title: 'The Stolen Pearls', hard: true,
       progress: () => `pearls ${pearls()}/3`, isDone: () => pearls() >= 3,
       ask: 'Three Goblin Champions stole my magic pearls! They are big, fast and tough, and they never fight alone. One is in the west, one in the south and one in the east. Bring back all 3 pearls and I will give you my Water Tunic. It lets you DIVE deep underwater!',
@@ -5300,19 +5311,19 @@ const VILLAGERS = [
       rewardText: '30 coins + 2 potions', reward: () => { inv.coins += 30; inv.potions += 2; },
       thanks: 'The fish are back! Thank you, hero. Here is my lucky catch money.',
       after: 'Swim safe, hero! The fish say hi.' } ] },
-  { name: 'Bo the Blacksmith', look: 'smith', tx: MID + 9, ty: MID - 1, quests: [
+  { name: 'Bo the Blacksmith', look: 'smith', tx: MID + R(9), ty: MID - R(1), quests: [
     { id: 'rocks', title: 'Rock Breaker', count: 'rocks', need: 5, what: 'rocks blown up',
       ask: 'I need stone for my forge! Blow up 5 of those gray rocks out in the world with bombs.',
       rewardText: '3 bombs + 10 coins', reward: () => { inv.bombs += 3; inv.coins += 10; },
       thanks: 'KABOOM! Great stone. Here, have some of my extra-strong bombs.' },
-    { id: 'hammer', title: 'Lost Hammer', item: 'hammer', what: 'hammer found', items: [[MID - 6, 5]],
+    { id: 'hammer', title: 'Lost Hammer', item: 'hammer', what: 'hammer found', items: [[MID - R(6), S(5)]],
       ask: 'I dropped my favorite hammer when goblins chased me near the Forest Temple, way up north. Can you find it?',
       rewardText: '30 coins', reward: () => { inv.coins += 30; },
       thanks: 'My hammer! Now I can get back to work. Take these coins, friend.',
       after: 'Clang, clang, clang! Thanks for finding my hammer.' } ] },
-  { name: 'Chef Rosa', look: 'chef', tx: MID + 1, ty: MID + 8, quests: [
+  { name: 'Chef Rosa', look: 'chef', tx: MID + R(1), ty: MID + R(8), quests: [
     { id: 'apples', title: 'Apple Pie', item: 'apple', what: 'apples',
-      items: [[MID + 6, MID - 10], [MID + 11, MID - 14], [MID + 15, MID - 8], [MID + 9, MID - 17], [MID + 18, MID - 13]],
+      items: [[MID + R(6), MID - R(10)], [MID + R(11), MID - R(14)], [MID + R(15), MID - R(8)], [MID + R(9), MID - R(17)], [MID + R(18), MID - R(13)]],
       ask: 'I am baking the biggest apple pie in the world! Can you find 5 apples? They fell off trees to the northeast.',
       rewardText: '3 potions', reward: () => { inv.potions += 3; },
       thanks: 'Perfect apples! Here, my pie potions heal 3 hearts each.' },
@@ -5321,7 +5332,7 @@ const VILLAGERS = [
       rewardText: '30 coins', reward: () => { inv.coins += 30; },
       thanks: 'HOT HOT HOT! That is the perfect chili fire. Here you go!',
       after: 'Come back anytime for pie, hero!' } ] },
-  { name: 'Guard Gus', look: 'guard', tx: MID - 1, ty: 9, quests: [
+  { name: 'Guard Gus', look: 'guard', tx: MID - R(1), ty: S(9), quests: [
     { id: 'fort', title: 'Temple Patrol', check: () => cleared[0], what: 'beat the Forest Temple',
       ask: 'Halt! The Forest Temple just up the path is full of goblins, and the Grass Sword is hidden inside. My job is to guard it, but... I am scared. Can you beat it for me?',
       rewardText: '15 coins + 2 potions', reward: () => { inv.coins += 15; inv.potions += 2; },
@@ -5331,7 +5342,7 @@ const VILLAGERS = [
       rewardText: '40 coins', reward: () => { inv.coins += 40; },
       thanks: 'THREE bosses?! You are the best Boss Hunter ever. Here is your pay!',
       after: 'All quiet on the path. Thanks to you!' } ] },
-  { name: 'Miner Mo', look: 'miner', tx: MID + 19, ty: MID - 1, quests: [
+  { name: 'Miner Mo', look: 'miner', tx: MID + R(19), ty: MID - R(1), quests: [
     { id: 'cave', title: 'Mine Explorer', check: () => cleared[1], what: 'beat the Iron Mine',
       ask: 'Goblins took over my Iron Mine, right behind me! My best pickaxe is still inside. Can you beat the whole mine?',
       rewardText: '20 coins + 3 bombs', reward: () => { inv.coins += 20; inv.bombs += 3; },
@@ -5341,7 +5352,7 @@ const VILLAGERS = [
       rewardText: '6 bombs', reward: () => { inv.bombs += 6; },
       thanks: 'Ha ha! You are a real bomb expert now.',
       after: 'Dig, dig, dig! Happy exploring!' } ] },
-  { name: 'Wizard Zed', look: 'wizard', tx: 7, ty: MID - 1, quests: [
+  { name: 'Wizard Zed', look: 'wizard', tx: S(7), ty: MID - R(1), quests: [
     { id: 'bubbles', title: 'Bubble Magic', count: 'bubbles', need: 8, what: 'monsters trapped',
       ask: 'I study bubble magic! The Tidal Sword can trap monsters in bubbles. Trap 8 monsters for my magic book.',
       rewardText: '30 coins', reward: () => { inv.coins += 30; },
@@ -5351,7 +5362,7 @@ const VILLAGERS = [
       rewardText: '3 potions + 30 coins', reward: () => { inv.potions += 3; inv.coins += 30; },
       thanks: 'My book is DONE! I will call it "The Hero of Quinn". Thank you!',
       after: 'Magic is everywhere, if you look closely.' } ] },
-  { name: 'Lulu the Merchant', look: 'merchant', tx: MID - 19, ty: MID + 1, quests: [
+  { name: 'Lulu the Merchant', look: 'merchant', tx: MID - R(19), ty: MID + R(1), quests: [
     { id: 'bought', title: 'Big Spender', count: 'bought', need: 5, what: 'things bought',
       ask: 'The shopkeeper is my sister! Buy 5 things at the shop to help her out, and I will give you a little bonus.',
       rewardText: '25 coins', reward: () => { inv.coins += 25; },
@@ -5388,9 +5399,9 @@ const ALL_QUESTS = VILLAGERS.flatMap(v => v.quests);
 const questsDone = () => ALL_QUESTS.filter(q => questState[q.id] === 'done').length;
 
 // Where the Goblin Champions hide (one pearl each)
-const CHAMPION_SPOTS = [[MID - 14, MID - 4], [MID - 5, MID + 18], [MID + 18, MID - 5]];
+const CHAMPION_SPOTS = [[MID - R(14), MID - R(4)], [MID - R(5), MID + R(18)], [MID + R(18), MID - R(5)]];
 // Where Pip's cat is hiding
-const CAT_SPOT = [MID + 2, 11];
+const CAT_SPOT = [MID + R(2), S(11)];
 
 // Clear some grass around villagers, the cat and the champions
 function clearGrass(cx, cy, r) {
@@ -5406,7 +5417,7 @@ for (const [x, y] of CHAMPION_SPOTS) clearGrass(x, y, 2);
 for (const q of ALL_QUESTS) if (q.items) for (const [x, y] of q.items) clearGrass(x, y, 0);
 clearGrass(CAT_SPOT[0], CAT_SPOT[1], 1);
 const cat = { x: CAT_SPOT[0] * TILE + TILE / 2, y: CAT_SPOT[1] * TILE + TILE / 2, facing: 1, moving: false };
-for (const sec of SECRETS) { sec.tx = MID + sec.where[0]; sec.ty = MID + sec.where[1]; setTile(sec.tx, sec.ty, WATER); }
+for (const sec of SECRETS) { sec.tx = MID + R(sec.where[0]); sec.ty = MID + R(sec.where[1]); setTile(sec.tx, sec.ty, WATER); }
 const secretAreas = SECRETS.map(() => null);
 
 // Safety check: can Quinn reach every villager, item, champion and dive spot?
@@ -8020,7 +8031,7 @@ function build3DWorld() {
   clearWorld3D();
   const w = mapW, h = mapH, big = w * h > 1000;
   // --- the ground: drawn with the game's own ground pictures ---
-  const px = big ? 32 : 48;
+  const px = big ? Math.min(32, Math.floor(2900 / Math.max(w, h))) : 48;
   const groundTex = paintTexture(w * px, h * px, (c) => {
     c.setTransform(px / TILE, 0, 0, px / TILE, 0, 0);
     for (let ty = 0; ty < h; ty++) for (let tx = 0; tx < w; tx++) {
@@ -9043,6 +9054,7 @@ function start(saved) {
   }).join('');
   if (saved && saved.x) {
     hero.x = saved.x; hero.y = saved.y;
+    if (saved.mapSize !== MAP_SIZE) { hero.x = START_X; hero.y = START_Y; }   // the map grew! start back in the village
     if (saved.maxHearts) hero.maxHearts = saved.maxHearts;
     if (saved.hearts > 0) hero.hearts = Math.min(hero.maxHearts, saved.hearts);
     if (saved.bossHearts) saved.bossHearts.forEach((b, i) => bossHearts[i] = b);
@@ -9074,7 +9086,7 @@ window.claude?.hot?.snapshot(() => {
     secretsFound,
     x: outside ? hero.x : b.doorX * TILE + TILE / 2, y: outside ? hero.y : b.doorY * TILE + TILE / 2,
     hearts: hero.hearts, maxHearts: hero.maxHearts, bossHearts, questState, questData, stats, questBase, inv, cleared, started,
-    caveOpen: overworld.tiles[CAVE.doorY][CAVE.doorX] !== CRACKED,
+    caveOpen: overworld.tiles[CAVE.doorY][CAVE.doorX] !== CRACKED, mapSize: MAP_SIZE,
     iceOpen: !frozenShut(),
   };
 });

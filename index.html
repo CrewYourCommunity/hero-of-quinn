@@ -65,6 +65,10 @@ canvas{display:block;width:100vw;height:100vh;height:100dvh}
 #musicBtn small{display:block;font-size:12px;color:#fff;opacity:.7;margin-top:3px}
 #viewBtn small{display:block;font-size:12px;color:#fff;opacity:.7;margin-top:3px}
 #titleScreen,.back{z-index:5}
+#pauseBtn{position:fixed;right:max(16px,env(safe-area-inset-right));bottom:calc(max(16px,env(safe-area-inset-bottom)) + 258px);width:76px;height:76px;border-radius:16px;border:3px solid #00000099;background:#3a2a1cdd;color:#ffe14d;font:700 26px "Pixelify Sans",sans-serif;cursor:pointer;line-height:1;z-index:2}
+#pauseBtn small{display:block;font-size:13px;margin-top:4px;color:#fff}
+#pauseMenu .close{margin-top:10px}
+#pauseMenu #resumeBtn{background:#ffe14d;color:#3b2412;font-size:22px}
 #langPick{position:fixed;inset:0;z-index:20;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;text-align:center;color:#fff;background:radial-gradient(#1d3a22,#0b1a10);font-family:"Pixelify Sans",sans-serif;padding:20px}
 #langPick[hidden]{display:none}
 #langPick h1{margin:0;font-size:clamp(44px,9vw,90px);line-height:.95;color:#ffe14d;text-shadow:0 5px 0 #b5651d,0 10px 0 #0007}
@@ -131,7 +135,7 @@ canvas{display:block;width:100vw;height:100vh;height:100dvh}
 #titleScreen h2{margin:22px 0 0;font-size:24px;color:#ffe14d;text-shadow:0 3px 0 #000}
 :is(#swordRow,#shieldRow) .blk{display:block;font-size:15px;font-weight:700;color:#9dffa0;margin-top:6px;line-height:1.15}
 #titleScreen .help{margin:16px 0 0;font-size:17px;opacity:.9;text-shadow:0 2px 0 #000}
-body.onTitle .hud:not(#toast),body.onTitle #bar,body.onTitle #viewBtn,body.onTitle #musicBtn,body.onTitle #saveBtn,body.onTitle #loadBtn{visibility:hidden}
+body.onTitle .hud:not(#toast),body.onTitle #bar,body.onTitle #viewBtn,body.onTitle #musicBtn,body.onTitle #saveBtn,body.onTitle #loadBtn,body.onTitle #pauseBtn{visibility:hidden}
 @keyframes float{50%{transform:translateY(-8px)}}
 @keyframes pulse{50%{transform:scale(1.06)}}
 @media (prefers-reduced-motion:reduce){#titleScreen h1,#startBtn{animation:none}}
@@ -206,6 +210,7 @@ body.onTitle .hud:not(#toast),body.onTitle #bar,body.onTitle #viewBtn,body.onTit
 <canvas id="game"></canvas>
 <button id="musicBtn" title="Music on/off (M)">♪<small>music</small></button>
 <button id="saveBtn" title="Save your game (K)">💾<small>save</small></button>
+<button id="pauseBtn" title="Pause (Esc)">⏸<small>pause</small></button>
 <button id="loadBtn" title="Load a saved game (L)">📂<small>load</small></button>
 <button id="viewBtn" title="Switch between 3D and 2D (V)">3D<small>view</small></button>
 <div id="bar"></div>
@@ -216,6 +221,14 @@ body.onTitle .hud:not(#toast),body.onTitle #bar,body.onTitle #viewBtn,body.onTit
     <p>Pick a save to go back to. The game saves by itself, and every time you press 💾 or beat a dungeon it keeps a copy here.</p>
     <div id="saveList"></div>
     <button class="close" id="loadClose">Back</button>
+  </div>
+</div>
+<div class="back" id="pauseMenu" hidden>
+  <div class="panel">
+    <h2>⏸ Paused</h2>
+    <p>The game is paused. Take a break, hero!</p>
+    <button class="close" id="resumeBtn">▶ Keep playing</button>
+    <button class="close" id="homeBtn">🏠 Home screen</button>
   </div>
 </div>
 <div class="back" id="shop" hidden>
@@ -4988,6 +5001,12 @@ const ES = {
   "Victory!": "¡Victoria!",
   "The Goblin King is defeated, and the land of Quinn is saved. You are a true hero!": "El Rey Goblin fue vencido, y la tierra de Quinn está a salvo. ¡Eres un verdadero héroe!",
   "Play again": "Jugar otra vez",
+  "pause": "pausa",
+  "Pause (Esc)": "Pausa (Esc)",
+  "⏸ Paused": "⏸ En pausa",
+  "The game is paused. Take a break, hero!": "El juego está en pausa. ¡Tómate un descanso, héroe!",
+  "▶ Keep playing": "▶ Seguir jugando",
+  "🏠 Home screen": "🏠 Pantalla de inicio",
   "{} {} mode": "{} Modo {}",
   "Space": "Espacio",
   "🔑 Secret code": "🔑 Código secreto",
@@ -7037,6 +7056,11 @@ addEventListener('keydown', (e) => {
     if (k === ' ' || k === 'enter') { e.preventDefault(); $('lore').hidden ? (continuing ? startGame() : openCreator()) : loreNext(); }
     return;
   }
+  if (!$('pauseMenu').hidden) {                     // paused: Esc, Space or Enter keeps playing
+    if (k === 'escape' || k === ' ' || k === 'enter') { e.preventDefault(); closePause(); }
+    return;
+  }
+  if (k === 'escape') { openPause(); return; }
   keys[k] = true;
   if (k === ' ') { e.preventDefault(); useItem('sword'); }
   if (k === 'f') useItem('bow');
@@ -7054,6 +7078,27 @@ addEventListener('keyup', (e) => { keys[e.key.toLowerCase()] = false; });
 $('viewBtn').addEventListener('click', () => setView(!view3d));
 $('musicBtn').addEventListener('click', () => music.toggle());
 $('saveBtn').addEventListener('click', () => saveGame(true));
+// ---- PAUSE and the HOME SCREEN ----
+function openPause() {
+  if (!started || paused || !$('cutscene').hidden) return;   // not while another screen is open
+  paused = true; joy.active = false;
+  for (const k in keys) keys[k] = false;            // let go of every key
+  $('pauseMenu').hidden = false; $('resumeBtn').focus();
+}
+function closePause() { $('pauseMenu').hidden = true; paused = false; }
+function goHome() {
+  $('pauseMenu').hidden = true;
+  saveGame(false);                                  // save first, so nothing is lost
+  started = false; paused = true; continuing = true;
+  $('startBtn').textContent = TR('Continue adventure');
+  $('newGameBtn').hidden = false; $('lookBtn').hidden = false; $('loadTitleBtn').hidden = false;
+  $('titleScreen').hidden = false; $('titleScreen').scrollTop = 0;
+  document.body.classList.add('onTitle');
+  $('startBtn').focus();
+}
+$('pauseBtn').addEventListener('click', openPause);
+$('resumeBtn').addEventListener('click', closePause);
+$('homeBtn').addEventListener('click', goHome);
 // "New game" needs two taps, so you don't erase your save by accident
 let newGameArmed = 0;
 $('newGameBtn').addEventListener('click', () => {

@@ -65,6 +65,14 @@ canvas{display:block;width:100vw;height:100vh;height:100dvh}
 #musicBtn small{display:block;font-size:12px;color:#fff;opacity:.7;margin-top:3px}
 #viewBtn small{display:block;font-size:12px;color:#fff;opacity:.7;margin-top:3px}
 #titleScreen,.back{z-index:5}
+#langPick{position:fixed;inset:0;z-index:20;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;text-align:center;color:#fff;background:radial-gradient(#1d3a22,#0b1a10);font-family:"Pixelify Sans",sans-serif;padding:20px}
+#langPick[hidden]{display:none}
+#langPick h1{margin:0;font-size:clamp(44px,9vw,90px);line-height:.95;color:#ffe14d;text-shadow:0 5px 0 #b5651d,0 10px 0 #0007}
+#langPick p{margin:0;font-size:clamp(18px,3vw,24px);text-shadow:0 2px 0 #000}
+#langPick .row{display:flex;gap:18px;flex-wrap:wrap;justify-content:center}
+#langPick button{font:700 clamp(24px,4vw,34px) "Pixelify Sans",sans-serif;padding:16px 30px;border-radius:18px;border:4px solid #5a3a1e;background:#ffe14d;color:#3b2412;cursor:pointer;box-shadow:0 6px 0 #b5651d;min-width:220px}
+#langPick button.last{outline:4px solid #fff;outline-offset:4px}
+#langBtn{margin:10px 0 0;font:700 15px "Pixelify Sans",sans-serif;padding:5px 14px;border-radius:10px;border:2px solid #5a3a1e;background:#fff8e1cc;color:#3b2412;cursor:pointer}
 @keyframes pop{50%{transform:scale(1.3)}}
 #hint{bottom:110px;left:0;right:0;text-align:center;font-size:20px;transition:opacity .8s}
 #toast{top:30%;left:0;right:0;text-align:center;font-size:24px;font-weight:700;opacity:0;transition:opacity .3s}
@@ -148,6 +156,11 @@ body.onTitle .hud:not(#toast),body.onTitle #bar,body.onTitle #viewBtn,body.onTit
 </style>
 </head>
 <body class="onTitle">
+<div id="langPick">
+  <h1>Hero of Quinn</h1>
+  <p>Choose your language · Elige tu idioma</p>
+  <div class="row"><button type="button" data-l="en">English</button><button type="button" data-l="es">Español</button></div>
+</div>
 <div id="titleScreen">
   <div>
     <h1>Hero of<br>Quinn</h1>
@@ -164,6 +177,7 @@ body.onTitle .hud:not(#toast),body.onTitle #bar,body.onTitle #viewBtn,body.onTit
     <button id="startBtn">Start adventure</button><br>
     <button id="loadTitleBtn" hidden>📂 Load a save</button><button id="lookBtn" hidden>🎨 Change your look</button><button id="newGameBtn" hidden>New game</button>
     <p class="help">Drag to walk · tap your items to use them</p>
+    <button id="langBtn" type="button">🌐 English / Español</button>
   </div>
 </div>
 <div class="back" id="creator" hidden>
@@ -4503,6 +4517,525 @@ three/build/three.module.js:
 
 </script>
 <script>
+// ===== LANGUAGES =====
+// The whole game's text goes through TR(). In English it gives the text back unchanged.
+// In Spanish it looks the English text up in this dictionary and gives the Spanish instead.
+// Text with ${...} in it uses {} as a stand-in for the changing part (like a number or a name).
+var LANG = 'en';
+const LANG_KEY = 'heroOfQuinnLanguage';
+const ES = {
+  "Easy": "Fácil",
+  "Weaker, slower monsters and fewer of them. Great for exploring!": "Monstruos más débiles, más lentos y menos. ¡Genial para explorar!",
+  "Normal": "Normal",
+  "The adventure the way it was made.": "La aventura tal como fue creada.",
+  "Hard": "Difícil",
+  "Tougher, faster monsters, more of them, and every hit takes 2 hearts!": "Monstruos más duros, más rápidos, más numerosos, ¡y cada golpe quita 2 corazones!",
+  "Extra Hard": "Extra Difícil",
+  "For true legends only! Super tough, super fast monsters, you start with only 4 hearts, every hit takes 2 hearts, harder side quests, and you must 100% the game (every temple, dive spot and side quest) to face the King!": "¡Solo para verdaderas leyendas! Monstruos súper duros y súper rápidos, empiezas con solo 4 corazones, cada golpe quita 2 corazones, misiones secundarias más difíciles, ¡y debes completar el 100% del juego (cada templo, lugar de buceo y misión secundaria) para enfrentar al Rey!",
+  "Goblin": "Goblin",
+  "Goblin Archer": "Goblin Arquero",
+  "Slime": "Slime",
+  "Lava Slime": "Slime de Lava",
+  "Bog Slime": "Slime del Pantano",
+  "Wolf": "Lobo",
+  "Snow Wolf": "Lobo de Nieve",
+  "Rock Golem": "Gólem de Roca",
+  "Crab": "Cangrejo",
+  "Scorpion": "Escorpión",
+  "Bat": "Murciélago",
+  "Skeleton Archer": "Esqueleto Arquero",
+  "Fire Imp": "Diablillo de Fuego",
+  "Mummy": "Momia",
+  "Big Brute": "Gran Bruto",
+  "Thorn Goblin": "Goblin Espinoso",
+  "Lava Ogre": "Ogro de Lava",
+  "Shark Goblin": "Goblin Tiburón",
+  "Goblin Knight": "Caballero Goblin",
+  "Frost Yeti": "Yeti de Hielo",
+  "Bog Monster": "Monstruo del Pantano",
+  "Mummy Pharaoh": "Momia Faraón",
+  "Goblin King": "Rey Goblin",
+  "Old Sword": "Espada Vieja",
+  "No power. It's old!": "Sin poder. ¡Es vieja!",
+  "Grass Sword": "Espada de Hierba",
+  "Vines slow enemies down": "Las enredaderas frenan a los enemigos",
+  "Iron Sword": "Espada de Hierro",
+  "Mega knockback": "Mega empujón",
+  "Fire Sword": "Espada de Fuego",
+  "Sets enemies on fire": "Prende fuego a los enemigos",
+  "Tidal Sword": "Espada de Marea",
+  "Traps enemies in bubbles": "Atrapa enemigos en burbujas",
+  "Legendary Blade": "Hoja Legendaria",
+  "Shoots beams of light": "Dispara rayos de luz",
+  "Wooden Shield": "Escudo de Madera",
+  "Iron Shield": "Escudo de Hierro",
+  "Knight's Shield": "Escudo de Caballero",
+  "Legendary Shield": "Escudo Legendario",
+  "Forest Temple": "Templo del Bosque",
+  "Iron Mine": "Mina de Hierro",
+  "Fire Temple": "Templo de Fuego",
+  "Ocean Temple": "Templo del Océano",
+  "Dark Castle": "Castillo Oscuro",
+  "Goblin King's Lair": "Guarida del Rey Goblin",
+  "Frost Cavern": "Caverna Helada",
+  "in the snowy northeast": "en el noreste nevado",
+  "Swamp Ruins": "Ruinas del Pantano",
+  "in the swampy northwest": "en el noroeste pantanoso",
+  "Sand Pyramid": "Pirámide de Arena",
+  "in the desert down south": "en el desierto del sur",
+  "dive spot": "lugar de buceo",
+  "side quest": "misión secundaria",
+  "Sunken Ship": "Barco Hundido",
+  "You found a Heart Crystal!": "¡Encontraste un Cristal de Corazón!",
+  "It gives you +1 max heart! The old sailors hid it on their ship long ago.": "¡Te da +1 corazón máximo! Los viejos marineros lo escondieron en su barco hace mucho tiempo.",
+  "Coral Garden": "Jardín de Coral",
+  "You found a mermaid's treasure!": "¡Encontraste el tesoro de una sirena!",
+  "4 potions and 20 coins! The coral sparkles all around you.": "¡4 pociones y 20 monedas! El coral brilla a tu alrededor.",
+  "Pirate Grotto": "Gruta Pirata",
+  "You found the pirate treasure!": "¡Encontraste el tesoro pirata!",
+  "40 coins and 5 bombs! Arrr, the goblin pirates won't be happy about this.": "¡40 monedas y 5 bombas! Arrr, a los goblins piratas no les va a gustar nada.",
+  "Crystal Cave": "Cueva de Cristal",
+  "You found a crystal bow!": "¡Encontraste un arco de cristal!",
+  "30 arrows and 15 coins! (And if you didn't have a bow yet, now you do!)": "¡30 flechas y 15 monedas! (¡Y si aún no tenías arco, ahora sí!)",
+  "Octopus Den": "Guarida del Pulpo",
+  "It gives you +1 max heart! That was a tough den. Great fighting!": "¡Te da +1 corazón máximo! Esa guarida fue dura. ¡Gran pelea!",
+  "Mermaid Lagoon": "Laguna de Sirenas",
+  "You found a mermaid's gift!": "¡Encontraste el regalo de una sirena!",
+  "5 potions! A friendly mermaid left these for brave heroes.": "¡5 pociones! Una sirena amable las dejó para los héroes valientes.",
+  "Turtle Cove": "Cala de las Tortugas",
+  "You found the turtle king's gold!": "¡Encontraste el oro del rey tortuga!",
+  "50 coins! The old turtle king says thanks for scaring off the goblins.": "¡50 monedas! El viejo rey tortuga te agradece por espantar a los goblins.",
+  "Tangled enemies move at {}% speed for {} seconds": "Los enemigos enredados se mueven al {}% de velocidad durante {} segundos",
+  "Burns for {} seconds, {} damage every second": "Quema durante {} segundos, {} de daño cada segundo",
+  "Enemies can't move or attack for {} seconds": "Los enemigos no pueden moverse ni atacar durante {} segundos",
+  "Beam does up to {} damage, less far away. Breaks the King's crown!": "El rayo hace hasta {} de daño, menos de lejos. ¡Rompe la corona del Rey!",
+  "Hits send enemies flying back": "Los golpes mandan a volar a los enemigos",
+  "Upgrade it in the dungeons!": "¡Mejórala en las mazmorras!",
+  "Bow + 15 arrows": "Arco + 15 flechas",
+  "15 arrows": "15 flechas",
+  "10 fire arrows": "10 flechas de fuego",
+  "3 bombs": "3 bombas",
+  "🔥 6 potions (each heals 3 hearts)": "🔥 6 pociones (cada una cura 3 corazones)",
+  "3 potions (each heals 3 hearts)": "3 pociones (cada una cura 3 corazones)",
+  "{} (you have it)": "{} (ya la tienes)",
+  "You bought the {}! Tap ⇄ next to your sword (or press Q) to switch swords.": "¡Compraste la {}! Toca ⇄ junto a tu espada (o presiona Q) para cambiar de espada.",
+  "You only have one sword. Buy back old swords at the shop!": "Solo tienes una espada. ¡Recupera tus espadas viejas en la tienda!",
+  "no power": "sin poder",
+  "⚔️ {}: {} (damage {})": "⚔️ {}: {} (daño {})",
+  "Farmer Fern": "Granjera Fern",
+  "Goblin Trouble": "Problema de Goblins",
+  "goblins beaten": "goblins vencidos",
+  "Goblins keep stomping on my carrots! Could you defeat 10 goblins out here in the fields?": "¡Los goblins no paran de pisotear mis zanahorias! ¿Podrías vencer a 10 goblins aquí en los campos?",
+  "20 coins + 2 potions": "20 monedas + 2 pociones",
+  "My carrots are safe! Here, take these. You earned them!": "¡Mis zanahorias están a salvo! Toma, llévate esto. ¡Te lo ganaste!",
+  "Mushroom Soup": "Sopa de Hongos",
+  "I want to make my famous mushroom soup! Can you find 5 red mushrooms in the forests to the southwest?": "¡Quiero hacer mi famosa sopa de hongos! ¿Puedes encontrar 5 hongos rojos en los bosques del suroeste?",
+  "3 potions": "3 pociones",
+  "Mmm, smell that! Here, my soup potions heal you right up.": "¡Mmm, qué rico huele! Toma, mis pociones de sopa te curan enseguida.",
+  "Thanks to you, my carrots AND my soup are the best in Quinn.": "Gracias a ti, mis zanahorias Y mi sopa son las mejores de Quinn.",
+  "Little Pip": "Pip",
+  "Lost Kitty": "Gatita Perdida",
+  "bring Whiskers to Pip": "lleva a Bigotes con Pip",
+  "find Whiskers (north path)": "encuentra a Bigotes (camino del norte)",
+  "My kitty Whiskers ran away! I last saw her near the path going north, to the Forest Temple. Can you bring her home?": "¡Mi gatita Bigotes se escapó! La vi por última vez cerca del camino que va al norte, hacia el Templo del Bosque. ¿Puedes traerla a casa?",
+  "Did you find Whiskers yet? She likes the path going north.": "¿Ya encontraste a Bigotes? Le gusta el camino que va al norte.",
+  "+1 max heart (my lucky charm!)": "+1 corazón máximo (¡mi amuleto de la suerte!)",
+  "WHISKERS! You found her! Take my lucky heart charm. It makes you tougher!": "¡BIGOTES! ¡La encontraste! Toma mi amuleto de corazón de la suerte. ¡Te hace más fuerte!",
+  "Pip's Drawing": "El Dibujo de Pip",
+  "Old Bram": "Viejo Bram",
+  "I drew a picture of Old Bram with a GIANT bow! Can you bring it to him? He lives west of the big crossroads.": "¡Hice un dibujo del Viejo Bram con un arco GIGANTE! ¿Se lo puedes llevar? Vive al oeste del gran cruce de caminos.",
+  "A drawing from little Pip? It's me, with a GIANT bow! I'll hang it right on my wall. Tell Pip thank you!": "¿Un dibujo de Pip? ¡Soy yo, con un arco GIGANTE! Lo voy a colgar en mi pared. ¡Dile a Pip que gracias!",
+  "15 coins": "15 monedas",
+  "He liked it? YAY! Here, you can have my piggy bank coins.": "¿Le gustó? ¡YUPI! Toma, puedes quedarte con las monedas de mi alcancía.",
+  "Whiskers says meow. That means thank you.": "Bigotes dice miau. Eso significa gracias.",
+  "Archer's Test": "Prueba del Arquero",
+  "arrow hits": "flechazos",
+  "When I was young, I was the best archer in Quinn! Prove your aim: hit monsters with 5 arrows. You will need a bow from the shop.": "¡Cuando era joven, era el mejor arquero de Quinn! Demuestra tu puntería: golpea monstruos con 5 flechas. Necesitarás un arco de la tienda.",
+  "25 arrows + 15 coins": "25 flechas + 15 monedas",
+  "What aim! You remind me of me. Take my best arrows!": "¡Qué puntería! Me recuerdas a mí. ¡Toma mis mejores flechas!",
+  "Sharpshooter": "Francotirador",
+  "archers beaten": "arqueros vencidos",
+  "Goblin archers think THEY are good shots. Ha! Show them who the real archer is: defeat 4 goblin archers. They hide in the dungeons.": "Los goblins arqueros creen que ELLOS tienen buena puntería. ¡Ja! Muéstrales quién es el verdadero arquero: vence a 4 goblins arqueros. Se esconden en las mazmorras.",
+  "30 arrows + 20 coins": "30 flechas + 20 monedas",
+  "Four archers! Now you are a true sharpshooter.": "¡Cuatro arqueros! Ahora eres un verdadero francotirador.",
+  "Keep practicing that aim, young hero.": "Sigue practicando esa puntería, joven héroe.",
+  "Marina the Fisher": "Marina la Pescadora",
+  "The Stolen Pearls": "Las Perlas Robadas",
+  "pearls {}/3": "perlas {}/3",
+  "Three Goblin Champions stole my magic pearls! They are big, fast and tough, and they never fight alone. All three are camping together in the middle of the map, just northeast of the village. You will have to fight them all at once! Bring back all 3 pearls and I will give you my Water Tunic. It lets you DIVE deep underwater!": "¡Tres Campeones Goblin robaron mis perlas mágicas! Son grandes, rápidos y duros, y nunca pelean solos. Los tres acampan juntos en el centro del mapa, justo al noreste del pueblo. ¡Tendrás que pelear contra todos a la vez! Trae las 3 perlas y te daré mi Túnica de Agua. ¡Te permite BUCEAR muy profundo bajo el agua!",
+  "The Goblin Champions are camping together in the middle of the map, just northeast of the village. Be careful, they are tough!": "Los Campeones Goblin acampan juntos en el centro del mapa, justo al noreste del pueblo. ¡Ten cuidado, son duros!",
+  "the Water Tunic (lets you dive underwater!)": "la Túnica de Agua (¡te permite bucear bajo el agua!)",
+  "My pearls! You are braver than any fisher I know. Here is my Water Tunic. Now you can dive down to the temple in the ocean, and to other secret places too!": "¡Mis perlas! Eres más valiente que cualquier pescador que conozco. Aquí tienes mi Túnica de Agua. ¡Ahora puedes bucear hasta el templo del océano, y también a otros lugares secretos!",
+  "Shark Attack!": "¡Ataque de Tiburón!",
+  "beat the Ocean Temple": "vence el Templo del Océano",
+  "A Shark Goblin lives in the Ocean Temple, and he scares away all my fish! Beat the temple for me?": "Un Goblin Tiburón vive en el Templo del Océano, ¡y espanta a todos mis peces! ¿Vences el templo por mí?",
+  "30 coins + 2 potions": "30 monedas + 2 pociones",
+  "The fish are back! Thank you, hero. Here is my lucky catch money.": "¡Los peces volvieron! Gracias, héroe. Aquí tienes el dinero de mi pesca de la suerte.",
+  "Swim safe, hero! The fish say hi.": "¡Nada con cuidado, héroe! Los peces te saludan.",
+  "Bo the Blacksmith": "Bo el Herrero",
+  "Rock Breaker": "Rompe Rocas",
+  "rocks blown up": "rocas destruidas",
+  "I need stone for my forge! Blow up 5 of those gray rocks out in the world with bombs.": "¡Necesito piedra para mi fragua! Vuela 5 de esas rocas grises del mundo con bombas.",
+  "3 bombs + 10 coins": "3 bombas + 10 monedas",
+  "KABOOM! Great stone. Here, have some of my extra-strong bombs.": "¡KABUM! Buena piedra. Toma, llévate algunas de mis bombas extra fuertes.",
+  "Lost Hammer": "Martillo Perdido",
+  "hammer found": "martillo encontrado",
+  "I dropped my favorite hammer when goblins chased me near the Forest Temple, way up north. Can you find it?": "Se me cayó mi martillo favorito cuando unos goblins me persiguieron cerca del Templo del Bosque, allá en el norte. ¿Puedes encontrarlo?",
+  "30 coins": "30 monedas",
+  "My hammer! Now I can get back to work. Take these coins, friend.": "¡Mi martillo! Ahora puedo volver al trabajo. Toma estas monedas, amigo.",
+  "Clang, clang, clang! Thanks for finding my hammer.": "¡Clang, clang, clang! Gracias por encontrar mi martillo.",
+  "Chef Rosa": "Chef Rosa",
+  "Apple Pie": "Pastel de Manzana",
+  "I am baking the biggest apple pie in the world! Can you find 5 apples? They fell off trees to the northeast.": "¡Estoy horneando el pastel de manzana más grande del mundo! ¿Puedes encontrar 5 manzanas? Se cayeron de los árboles del noreste.",
+  "Perfect apples! Here, my pie potions heal 3 hearts each.": "¡Manzanas perfectas! Toma, mis pociones de pastel curan 3 corazones cada una.",
+  "Too Spicy!": "¡Muy Picante!",
+  "monsters beaten with fire": "monstruos vencidos con fuego",
+  "I need the spiciest fire in the land for my chili! Defeat 6 monsters with fire. The Fire Sword should do it!": "¡Necesito el fuego más picante del mundo para mi chili! Vence a 6 monstruos con fuego. ¡La Espada de Fuego debería servir!",
+  "HOT HOT HOT! That is the perfect chili fire. Here you go!": "¡QUEMA, QUEMA, QUEMA! Ese es el fuego perfecto para el chili. ¡Aquí tienes!",
+  "Come back anytime for pie, hero!": "¡Vuelve cuando quieras por más pastel, héroe!",
+  "Guard Gus": "Guardia Gus",
+  "Temple Patrol": "Patrulla del Templo",
+  "beat the Forest Temple": "vence el Templo del Bosque",
+  "Halt! The Forest Temple just up the path is full of goblins, and the Grass Sword is hidden inside. My job is to guard it, but... I am scared. Can you beat it for me?": "¡Alto! El Templo del Bosque, subiendo por el camino, está lleno de goblins, y la Espada de Hierba está escondida adentro. Mi trabajo es vigilarlo, pero... tengo miedo. ¿Puedes vencerlo por mí?",
+  "15 coins + 2 potions": "15 monedas + 2 pociones",
+  "You did it! Do not tell anyone I was scared, OK? Here, take these.": "¡Lo lograste! No le digas a nadie que tuve miedo, ¿de acuerdo? Toma, llévate esto.",
+  "Boss Hunter": "Cazador de Jefes",
+  "bosses beaten": "jefes vencidos",
+  "The captain says we need a Boss Hunter. Defeat 3 dungeon bosses and you get the job! Nightmare bosses from the Nightmare Shrine count too!": "El capitán dice que necesitamos un Cazador de Jefes. ¡Vence a 3 jefes de mazmorra y el trabajo es tuyo! ¡Los jefes de pesadilla del Santuario de Pesadillas también cuentan!",
+  "40 coins": "40 monedas",
+  "THREE bosses?! You are the best Boss Hunter ever. Here is your pay!": "¡¿TRES jefes?! Eres el mejor Cazador de Jefes de la historia. ¡Aquí tienes tu paga!",
+  "All quiet on the path. Thanks to you!": "Todo tranquilo en el camino. ¡Gracias a ti!",
+  "Miner Mo": "Minero Mo",
+  "Mine Explorer": "Explorador de la Mina",
+  "beat the Iron Mine": "vence la Mina de Hierro",
+  "Goblins took over my Iron Mine, right behind me! My best pickaxe is still inside. Can you beat the whole mine?": "¡Los goblins se apoderaron de mi Mina de Hierro, justo detrás de mí! Mi mejor pico sigue adentro. ¿Puedes vencer toda la mina?",
+  "20 coins + 3 bombs": "20 monedas + 3 bombas",
+  "You beat the whole mine?! Wow. Here are some of my mining bombs.": "¡¿Venciste toda la mina?! Guau. Aquí tienes algunas de mis bombas de minería.",
+  "Kaboom!": "¡Kabum!",
+  "monsters beaten with bombs": "monstruos vencidos con bombas",
+  "Bombs are not just for rocks! Defeat 6 monsters with bombs and I will give you a whole bag of them.": "¡Las bombas no son solo para rocas! Vence a 6 monstruos con bombas y te daré una bolsa entera.",
+  "6 bombs": "6 bombas",
+  "Ha ha! You are a real bomb expert now.": "¡Ja, ja! Ahora eres un verdadero experto en bombas.",
+  "Dig, dig, dig! Happy exploring!": "¡Cava, cava, cava! ¡Feliz exploración!",
+  "Wizard Zed": "Mago Zed",
+  "Bubble Magic": "Magia de Burbujas",
+  "monsters trapped": "monstruos atrapados",
+  "I study bubble magic! The Tidal Sword can trap monsters in bubbles. Trap 8 monsters for my magic book.": "¡Estudio la magia de burbujas! La Espada de Marea puede atrapar monstruos en burbujas. Atrapa a 8 monstruos para mi libro de magia.",
+  "Fascinating bubbles! My book is almost done. Take these coins.": "¡Burbujas fascinantes! Mi libro está casi listo. Toma estas monedas.",
+  "Light of Legends": "Luz de Leyendas",
+  "monsters beaten with beams": "monstruos vencidos con rayos",
+  "The Legendary Blade shoots beams of pure light! Defeat 8 monsters with its beams so I can write the final page of my book.": "¡La Hoja Legendaria dispara rayos de luz pura! Vence a 8 monstruos con sus rayos para que pueda escribir la última página de mi libro.",
+  "3 potions + 30 coins": "3 pociones + 30 monedas",
+  "My book is DONE! I will call it \"The Hero of Quinn\". Thank you!": "¡Mi libro está TERMINADO! Lo voy a llamar \"El Héroe de Quinn\". ¡Gracias!",
+  "Magic is everywhere, if you look closely.": "La magia está en todas partes, si miras con atención.",
+  "Lulu the Merchant": "Lulu la Comerciante",
+  "Big Spender": "Gran Comprador",
+  "things bought": "cosas compradas",
+  "The shopkeeper is my sister! Buy 5 things at the shop to help her out, and I will give you a little bonus.": "¡La tendera es mi hermana! Compra 5 cosas en la tienda para ayudarla y te daré un pequeño premio.",
+  "25 coins": "25 monedas",
+  "My sister is so happy! Here is your bonus, valued customer.": "¡Mi hermana está muy feliz! Aquí tienes tu premio, cliente especial.",
+  "Coin Collector": "Coleccionista de Monedas",
+  "coins picked up": "monedas recogidas",
+  "I collect coins! Pick up 150 coins on your adventure, and I will trade you my most special treasure.": "¡Colecciono monedas! Recoge 150 monedas en tu aventura y te daré mi tesoro más especial.",
+  "+1 max heart (a golden heart!)": "+1 corazón máximo (¡un corazón dorado!)",
+  "You found SO many coins! Here is my treasure: a golden heart that makes you stronger.": "¡Encontraste MUCHÍSIMAS monedas! Aquí está mi tesoro: un corazón dorado que te hace más fuerte.",
+  "Shiny coins make me happy!": "¡Las monedas brillantes me hacen feliz!",
+  " Watch out: in Extra Hard mode, goblin warriors guard every one!": " Cuidado: ¡en el modo Extra Difícil, guerreros goblin vigilan cada uno!",
+  "go back to ": "vuelve con ",
+  "bring it to ": "llévaselo a ",
+  "🌙 {}! It's tougher than before. Good luck!": "🌙 ¡{}! Es más duro que antes. ¡Buena suerte!",
+  "You dove down to a secret place: the {}!": "¡Buceaste hasta un lugar secreto: {}!",
+  "{}: BOSS ROOM!": "{}: ¡SALA DEL JEFE!",
+  "{}: room {} of {}": "{}: sala {} de {}",
+  "The temple door is deep underwater! You need the Water Tunic to dive down.": "¡La puerta del templo está muy bajo el agua! Necesitas la Túnica de Agua para bucear.",
+  "This door is locked tight! Beat the {} first.": "¡Esta puerta está bien cerrada! Primero vence: {}.",
+  "the Legendary Blade": "la Hoja Legendaria",
+  "the Legendary Shield": "el Escudo Legendario",
+  "Goblin magic seals this door! You need {} to break it.": "¡Magia goblin sella esta puerta! Necesitas {} para romperla.",
+  "🔥 EXTRA HARD: you must 100% the game to break this seal! Still left: {}.": "🔥 EXTRA DIFÍCIL: ¡debes completar el 100% del juego para romper este sello! Falta: {}.",
+  "<button class=\"buy\" data-i=\"{}\"><span><b>{}</b><br><small>from the {}</small></span><b>FIGHT</b></button>": "<button class=\"buy\" data-i=\"{}\"><span><b>{}</b><br><small>de: {}</small></span><b>PELEAR</b></button>",
+  "<button class=\"buy\" disabled><span><b>🔒 ???</b><br><small>beat the {} to unlock</small></span></button>": "<button class=\"buy\" disabled><span><b>🔒 ???</b><br><small>vence: {} para desbloquear</small></span></button>",
+  "Nightmare ": "Pesadilla: ",
+  "Nightmare beaten! Step into the portal to go outside": "¡Pesadilla vencida! Entra al portal para salir",
+  "🌙 Defeat the {}!": "🌙 ¡Vence a {}!",
+  "Treasure found! Swim to the EXIT to go back up": "¡Tesoro encontrado! Nada hasta la SALIDA para volver arriba",
+  "Secret area! Find the treasure chest": "¡Zona secreta! Encuentra el cofre del tesoro",
+  "Dungeon beaten! Step into the magic portal to go outside": "¡Mazmorra vencida! Entra al portal mágico para salir",
+  "Dungeon beaten! Head back to the stairs, or use the portal in the boss room": "¡Mazmorra vencida! Vuelve a las escaleras, o usa el portal de la sala del jefe",
+  "{}, room {} of {}: find the door onward": "{}, sala {} de {}: encuentra la puerta para seguir",
+  "Defeat the Goblin King!": "¡Vence al Rey Goblin!",
+  "{}: defeat the boss!": "{}: ¡vence al jefe!",
+  "Boss defeated! Open the treasure chest": "¡Jefe vencido! Abre el cofre del tesoro",
+  "Goal: the Forest Temple, deep in the forest up north": "Meta: el Templo del Bosque, en lo profundo del bosque del norte",
+  "Goal: the Iron Mine, in the rocky lands at the east end of the path": "Meta: la Mina de Hierro, en las tierras rocosas al final del camino del este",
+  "Goal: the Fire Temple, west. Rocks block the door, so bring a bomb!": "Meta: el Templo de Fuego, al oeste. Unas rocas bloquean la puerta, ¡así que lleva una bomba!",
+  "Goal: the Fire Temple, in the volcano lands to the west": "Meta: el Templo de Fuego, en las tierras volcánicas del oeste",
+  "Goal: dive down to the Ocean Temple, out in the southeast ocean": "Meta: bucea hasta el Templo del Océano, en el océano del sureste",
+  "Goal: bring the 3 pearls back to Marina": "Meta: lleva las 3 perlas a Marina",
+  "Goal: beat the 3 Goblin Champions for Marina": "Meta: vence a los 3 Campeones Goblin para Marina",
+  "Goal: talk to Marina the Fisher on the beach (southeast)": "Meta: habla con Marina la Pescadora en la playa (sureste)",
+  "Goal: the Dark Castle, in the gloomy southwest. Take the side path off the west road!": "Meta: el Castillo Oscuro, en las tierras sombrías del suroeste. ¡Toma el camino lateral del camino del oeste!",
+  "Goal: the Swamp Ruins in the swampy northwest. You need all 3 shields to face the King!": "Meta: las Ruinas del Pantano en el noroeste pantanoso. ¡Necesitas los 3 escudos para enfrentar al Rey!",
+  "Goal: melt the ice on the Frost Cavern (snowy northeast) with a fire arrow!": "Meta: ¡derrite el hielo de la Caverna Helada (noreste nevado) con una flecha de fuego!",
+  "Goal: the Frost Cavern, in the snowy northeast": "Meta: la Caverna Helada, en el noreste nevado",
+  "Goal: the Sand Pyramid, in the desert down south. The last shield is inside!": "Meta: la Pirámide de Arena, en el desierto del sur. ¡El último escudo está adentro!",
+  "🔥 Extra Hard 100%! Still left: {}": "🔥 ¡100% en Extra Difícil! Falta: {}",
+  "Goal: the Goblin King's Lair, at the south end": "Meta: la Guarida del Rey Goblin, al final del camino del sur",
+  "{}: blocks {}": "{}: bloquea {}",
+  "done! Go see ": "¡listo! Ve con ",
+  "...and {} more": "...y {} más",
+  "Secret dive spots found: {}/{}<br>": "Lugares secretos de buceo encontrados: {}/{}<br>",
+  "🔥 100%: temples {}/{} · dives {}/{} · quests {}/{}<br>": "🔥 100%: templos {}/{} · buceo {}/{} · misiones {}/{}<br>",
+  "Side quests done: {}/{}<br>": "Misiones secundarias hechas: {}/{}<br>",
+  "switch arrows": "cambiar flechas",
+  "switch swords": "cambiar espadas",
+  "Buy a bow at the shop!": "¡Compra un arco en la tienda!",
+  "Out of fire arrows! Buy more at the shop, or tap ⇄ for normal arrows.": "¡Sin flechas de fuego! Compra más en la tienda, o toca ⇄ para flechas normales.",
+  "Out of arrows!": "¡Sin flechas!",
+  "🔥 Fire arrows! ({} left)": "🔥 ¡Flechas de fuego! (quedan {})",
+  "Normal arrows ({} left)": "Flechas normales (quedan {})",
+  "No bombs! Buy some at the shop.": "¡Sin bombas! Compra algunas en la tienda.",
+  "Run!": "¡Corre!",
+  "No potions! Buy some at the shop.": "¡Sin pociones! Compra algunas en la tienda.",
+  "You already have full hearts!": "¡Ya tienes todos los corazones!",
+  "No effect!": "¡No hace efecto!",
+  "Tangled!": "¡Enredado!",
+  "Trapped!": "¡Atrapado!",
+  "You beat the game on {} {} mode!": "¡Venciste el juego en modo {} {}!",
+  " You beat Easy, Normal AND Hard... 🔥 EXTRA HARD MODE IS UNLOCKED! Pick it on the title screen.": " Venciste Fácil, Normal Y Difícil... 🔥 ¡EL MODO EXTRA DIFÍCIL ESTÁ DESBLOQUEADO! Elígelo en la pantalla de título.",
+  " You beat EXTRA HARD! You are the greatest hero in all of Quinn!": " ¡Venciste EXTRA DIFÍCIL! ¡Eres el mejor héroe de todo Quinn!",
+  " Still to beat: ": " Falta vencer: ",
+  ". Beat them all to unlock EXTRA HARD mode!": ". ¡Véncelos todos para desbloquear el modo EXTRA DIFÍCIL!",
+  "+1 MAX ♥": "+1 ♥ MÁX",
+  " +1 heart!": " ¡+1 corazón!",
+  "You beat the {}!{} The chest is unlocked!": "¡Venciste a {}!{} ¡El cofre está abierto!",
+  "+{} coins": "+{} monedas",
+  "You beat the Nightmare {}! +{} coins! Step into the portal to go back outside.": "¡Venciste a {} de Pesadilla! ¡+{} monedas! Entra al portal para volver afuera.",
+  "You got all 3 pearls! Take them back to Marina!": "¡Tienes las 3 perlas! ¡Llévaselas a Marina!",
+  "You got a pearl! ({} of 3)": "¡Conseguiste una perla! ({} de 3)",
+  "🔒 Beat the Goblin King on Easy, Normal AND Hard to unlock Extra Hard! ({})": "🔒 ¡Vence al Rey Goblin en Fácil, Normal Y Difícil para desbloquear Extra Difícil! ({})",
+  "You beat {} mode!": "¡Venciste el modo {}!",
+  "Your {} blocked the whole blast!": "¡Tu {} bloqueó toda la explosión!",
+  "OUCH! Your own bomb! A better shield would protect you more.": "¡AY! ¡Tu propia bomba! Un mejor escudo te protegería más.",
+  "Ouch! Your shield blocked most of the blast.": "¡Ay! Tu escudo bloqueó casi toda la explosión.",
+  "Your own bomb got you!": "¡Tu propia bomba te alcanzó!",
+  "The monsters got you.": "Los monstruos te atraparon.",
+  "{} You dropped half your coins.": "{} Perdiste la mitad de tus monedas.",
+  "{} You dropped half your coins, and the {} has reset!": "{} Perdiste la mitad de tus monedas, ¡y {} se reinició!",
+  "You blasted open the FIRE TEMPLE!": "¡Abriste el TEMPLO DE FUEGO con una explosión!",
+  "You found a secret room!": "¡Encontraste una sala secreta!",
+  "Beat the ": "Vencido: ",
+  " Beating this dungeon opened the {}, {}!": " ¡Vencer esta mazmorra abrió: {}, {}!",
+  " This is the best shield in the land!": " ¡Este es el mejor escudo del mundo!",
+  " You also found 15 FIRE ARROWS! Tap the arrow button (or press R) to switch between normal and fire arrows. ": " ¡También encontraste 15 FLECHAS DE FUEGO! Toca el botón de flechas (o presiona R) para cambiar entre flechas normales y de fuego. ",
+  "Fire arrows set monsters on fire and can melt the thick ice that freezes the Frost Cavern shut, in the snowy northeast. Buy more at the shop!": "¡Las flechas de fuego prenden fuego a los monstruos y pueden derretir el hielo grueso que congela la Caverna Helada, en el noreste nevado! Compra más en la tienda.",
+  "You found the {}!": "¡Encontraste: {}!",
+  "It does {} damage and shoots beams of light. {} His lair is at the south end of the big path.": "Hace {} de daño y dispara rayos de luz. {} Su guarida está al final del camino del sur.",
+  " But his door also needs the LEGENDARY SHIELD, so find all 3 shield dungeons first!": " ¡Pero su puerta también necesita el ESCUDO LEGENDARIO, así que primero encuentra las 3 mazmorras de escudos!",
+  "It does {} damage. Special power: {}! {}. Your old sword went back to the shop: you can buy it back any time and switch swords with ⇄. Use the magic portal to go outside and find the next dungeon.": "Hace {} de daño. Poder especial: ¡{}! {}. Tu espada vieja volvió a la tienda: puedes recomprarla cuando quieras y cambiar de espada con ⇄. Usa el portal mágico para salir y encontrar la siguiente mazmorra.",
+  " A new shield dungeon opened too: the {}, {}!": " ¡También se abrió una nueva mazmorra de escudo: {}, {}!",
+  " (Secret areas found: {}/{})": " (Zonas secretas encontradas: {}/{})",
+  " There are more shields in other dungeons...": " Hay más escudos en otras mazmorras...",
+  "It blocks {} of attacks, and bombs hurt you less (your old shield blocked {}).": "Bloquea {} de los ataques, y las bombas te hacen menos daño (tu escudo viejo bloqueaba {}).",
+  "Long ago, the land of Quinn was a happy place. The fields were green, the rivers sparkled, and the shopkeeper sold way too many potions.": "Hace mucho tiempo, la tierra de Quinn era un lugar feliz. Los campos eran verdes, los ríos brillaban, y el tendero vendía demasiadas pociones.",
+  "Then one dark night, goblins poured out of the hills. Hundreds of them! With clubs! And really bad breath! Slimes, wolves, skeletons and stranger beasts came with them.": "Pero una noche oscura, los goblins salieron de las colinas. ¡Cientos de ellos! ¡Con garrotes! ¡Y con muy mal aliento! Slimes, lobos, esqueletos y bestias más extrañas vinieron con ellos.",
+  "They all bow to the Goblin King and wear his purple mark. His magic crown makes him so tough that no normal sword can even scratch him.": "Todos se inclinan ante el Rey Goblin y llevan su marca morada. Su corona mágica lo hace tan duro que ninguna espada normal puede ni rasguñarlo.",
+  "But the heroes of old hid five magic swords in five temples, each stronger than the last. The final one is the Legendary Blade.": "Pero los héroes de antaño escondieron cinco espadas mágicas en cinco templos, cada una más fuerte que la anterior. La última es la Hoja Legendaria.",
+  "You are Quinn: a young hero with a rusty old sword, a trusty shield, and a LOT of courage. Find the swords. Defeat the Goblin King. Save the land!": "Eres Quinn: un joven héroe con una vieja espada oxidada, un escudo fiel y MUCHO valor. Encuentra las espadas. Vence al Rey Goblin. ¡Salva la tierra!",
+  "Begin the quest!": "¡Empieza la aventura!",
+  "Next ({}/{})": "Siguiente ({}/{})",
+  "<button class=\"go\" data-act=\"close\">Go tell {}</button>": "<button class=\"go\" data-act=\"close\">Ve a decirle a {}</button>",
+  "<span class=\"hard\">HARD QUEST</span>": "<span class=\"hard\">MISIÓN DIFÍCIL</span>",
+  "<button class=\"no\" data-act=\"close\">Not now</button><button class=\"go\" data-act=\"accept\">Accept quest!</button>": "<button class=\"no\" data-act=\"close\">Ahora no</button><button class=\"go\" data-act=\"accept\">¡Aceptar misión!</button>",
+  "<button class=\"go\" data-act=\"claim\">Claim reward!</button>": "<button class=\"go\" data-act=\"claim\">¡Reclamar premio!</button>",
+  "How is it going? So far: {}. ": "¿Cómo va todo? Hasta ahora: {}. ",
+  "<button class=\"go\" data-act=\"close\">OK</button>": "<button class=\"go\" data-act=\"close\">OK</button>",
+  "<button class=\"go\" data-act=\"close\">Bye!</button>": "<button class=\"go\" data-act=\"close\">¡Adiós!</button>",
+  "New quest: {}!": "¡Nueva misión: {}!",
+  "ALL 20 SIDE QUESTS DONE! Something secret awaits after the final battle...": "¡LAS 20 MISIONES SECUNDARIAS HECHAS! Algo secreto te espera después de la batalla final...",
+  "Quest complete! You got {}!": "¡Misión completa! ¡Conseguiste {}!",
+  "You got the Water Tunic!": "¡Conseguiste la Túnica de Agua!",
+  "Quinn can DIVE underwater now, and swims faster too! Dive down to the Ocean Temple in the middle of the ocean. Psst... look for deep, sparkly spots in the water. There are 7 secret underwater areas!": "¡Quinn ahora puede BUCEAR bajo el agua, y también nada más rápido! Bucea hasta el Templo del Océano en medio del océano. Psst... busca lugares profundos y brillantes en el agua. ¡Hay 7 zonas secretas bajo el agua!",
+  "Tap again to erase your save!": "¡Toca otra vez para borrar tu partida!",
+  "New game": "Juego nuevo",
+  "A magic portal opened! Step into it to go back outside.": "¡Se abrió un portal mágico! Entra en él para volver afuera.",
+  "Whoosh! The portal took you outside!": "¡Zas! ¡El portal te llevó afuera!",
+  "The water is super deep here... something sparkles at the bottom! (You need the Water Tunic to dive.)": "El agua es muy profunda aquí... ¡algo brilla en el fondo! (Necesitas la Túnica de Agua para bucear.)",
+  "You found Whiskers! Bring her back to Little Pip.": "¡Encontraste a Bigotes! Llévala de vuelta con Pip.",
+  "Got them all! Go back to {}.": "¡Los tienes todos! Vuelve con {}.",
+  "Found a {}! ({}/{})": "¡Encontraste: {}! ({}/{})",
+  "This wall looks cracked... a bomb could blow it up!": "Esta pared parece agrietada... ¡una bomba podría volarla!",
+  "The fire arrow melted the ice! The FROST CAVERN is open!": "¡La flecha de fuego derritió el hielo! ¡La CAVERNA HELADA está abierta!",
+  "Melted!": "¡Derretido!",
+  "The ice is too thick! You need a FIRE ARROW to melt it.": "¡El hielo es muy grueso! Necesitas una FLECHA DE FUEGO para derretirlo.",
+  "Locked! Defeat the boss to open it.": "¡Cerrado! Vence al jefe para abrirlo.",
+  "🌙 Nightmare Shrine": "🌙 Santuario de Pesadillas",
+  " (frozen shut! 🔥 needs a fire arrow)": " (¡congelada! 🔥 necesita una flecha de fuego)",
+  " (blocked by rocks!)": " (¡bloqueada por rocas!)",
+  "🌙 NIGHTMARE ": "🌙 PESADILLA ",
+  "Quinn raises the Legendary Blade high...": "Quinn levanta la Hoja Legendaria bien alto...",
+  "One mighty strike, and the magic crown SHATTERS!": "¡Un golpe poderoso, y la corona mágica se HACE AÑICOS!",
+  "Without his crown, the Goblin King shrinks... and runs away!": "Sin su corona, el Rey Goblin se encoge... ¡y sale corriendo!",
+  "The sun rises over the land of Quinn. You saved everyone, hero!": "El sol sale sobre la tierra de Quinn. ¡Salvaste a todos, héroe!",
+  "SECRET ENDING! You helped every single villager in the land of Quinn...": "¡FINAL SECRETO! Ayudaste a cada aldeano de la tierra de Quinn...",
+  "...so they built a GOLDEN STATUE of their hero!": "...¡así que construyeron una ESTATUA DORADA de su héroe!",
+  "But far away, in a dark cave, a tiny goblin finds something shiny...": "Pero muy lejos, en una cueva oscura, un goblin diminuto encuentra algo brillante...",
+  "A NEW crown?! Uh oh...": "¡¿Una corona NUEVA?! Oh, oh...",
+  "THE END...?": "¿FIN...?",
+  "hee hee hee...": "ji ji ji...",
+  "HERO OF QUINN 2": "HÉROE DE QUINN 2",
+  "coming soon...?   Thanks for playing, TRUE hero!": "¿próximamente...?   ¡Gracias por jugar, VERDADERO héroe!",
+  "Side quests: {}/{}. You saw the SECRET ENDING! You are a legend!": "Misiones secundarias: {}/{}. ¡Viste el FINAL SECRETO! ¡Eres una leyenda!",
+  "Side quests: {}/{}. Finish all {} side quests to unlock a SECRET ENDING!": "Misiones secundarias: {}/{}. ¡Termina las {} misiones secundarias para desbloquear un FINAL SECRETO!",
+  "3D is not available here, using 2D": "El 3D no está disponible aquí, usando 2D",
+  "You start with this": "Empiezas con esta",
+  "Prize from the ": "Premio de: ",
+  "<span class=\"dmg\">Damage: {}</span>": "<span class=\"dmg\">Daño: {}</span>",
+  "No power": "Sin poder",
+  "<span class=\"blk\">Blocks {} of attacks</span>": "<span class=\"blk\">Bloquea {} de los ataques</span>",
+  "Your own bombs can't hurt you!": "¡Tus propias bombas no te hacen daño!",
+  "Your own bombs hurt you: ": "Tus propias bombas te hacen daño: ",
+  "<span class=\"pow\">Needed to face the Goblin King!</span>": "<span class=\"pow\">¡Necesario para enfrentar al Rey Goblin!</span>",
+  "Continue adventure": "Continuar aventura",
+  "📂 Save loaded!": "📂 ¡Partida cargada!",
+  "{}, room {}": "{}, sala {}",
+  "the Grasslands": "las Praderas",
+  "the Forest": "el Bosque",
+  "the Volcano Lands": "las Tierras Volcánicas",
+  "the Mines": "las Minas",
+  "the Beach": "la Playa",
+  "the Gloomy Lands": "las Tierras Sombrías",
+  "the Snowfields": "los Campos Nevados",
+  "the Swamp": "el Pantano",
+  "the Desert": "el Desierto",
+  "You saved": "Guardaste tú",
+  "💾 Game saved! (Tap 📂 to see all your saves.)": "💾 ¡Partida guardada! (Toca 📂 para ver todas tus partidas.)",
+  "Sorry, this browser won't let the game save here.": "Lo siento, este navegador no deja que el juego guarde aquí.",
+  "{} · {} · {} coins · {}/{} dungeons beaten": "{} · {} · {} monedas · {}/{} mazmorras vencidas",
+  "Today": "Hoy",
+  "Latest (saved by itself)": "Más reciente (guardada sola)",
+  "<p>No saves yet! Play for a bit, then press 💾.</p>": "<p>¡Aún no hay partidas! Juega un rato y luego presiona 💾.</p>",
+  "Before loading": "Antes de cargar",
+  " and ": " y ",
+  "BLOCK!": "¡BLOQUEO!",
+  "SHIELDED!": "¡PROTEGIDO!",
+  "Delivery: ": "Entrega: ",
+  "Quest: ": "Misión: ",
+  "Reward: ": "Premio: ",
+  "GUARDS!": "¡GUARDIAS!",
+  "EXIT": "SALIDA",
+  "SHOP": "TIENDA",
+  "MINE": "MINA",
+  " (locked)": " (cerrada)",
+  "♪<small>music</small>": "♪<small>música</small>",
+  "<s>♪</s><small>off</small>": "<s>♪</s><small>apagada</small>",
+  "3D<small>view</small>": "3D<small>vista</small>",
+  "2D<small>view</small>": "2D<small>vista</small>",
+  " at ": " a las ",
+  "apple": "manzana",
+  "hammer": "martillo",
+  "mushroom": "hongo",
+  "apples": "manzanas",
+  "mushrooms": "hongos",
+  "temple": "templo",
+  "temples": "templos",
+  "dive spots": "lugares de buceo",
+  "side quests": "misiones secundarias",
+  "Hero of Quinn": "Héroe de Quinn",
+  "Hero of<br>Quinn": "Héroe de<br>Quinn",
+  "Beat 5 temples. Win the Legendary Blade. Find all 3 shields. Defeat the Goblin King.": "Vence 5 templos. Gana la Hoja Legendaria. Encuentra los 3 escudos. Vence al Rey Goblin.",
+  "Swords": "Espadas",
+  "Shields": "Escudos",
+  "Difficulty": "Dificultad",
+  "🌱 Easy": "🌱 Fácil",
+  "⚔️ Normal": "⚔️ Normal",
+  "💀 Hard": "💀 Difícil",
+  "🔒 Extra Hard": "🔒 Extra Difícil",
+  "Start adventure": "Empezar aventura",
+  "📂 Load a save": "📂 Cargar partida",
+  "🎨 Change your look": "🎨 Cambiar tu aspecto",
+  "Drag to walk · tap your items to use them": "Arrastra para caminar · toca tus objetos para usarlos",
+  "Make your hero!": "¡Crea a tu héroe!",
+  "Skin": "Piel",
+  "Hair": "Pelo",
+  "Eyes": "Ojos",
+  "🎲 Random": "🎲 Al azar",
+  "Done!": "¡Listo!",
+  "Skip story": "Saltar historia",
+  "Next": "Siguiente",
+  "Drag anywhere to walk · tap an item below to use it": "Arrastra en cualquier lugar para caminar · toca un objeto abajo para usarlo",
+  "music": "música",
+  "save": "guardar",
+  "load": "cargar",
+  "view": "vista",
+  "Music on/off (M)": "Música sí/no (M)",
+  "Save your game (K)": "Guardar tu partida (K)",
+  "Load a saved game (L)": "Cargar una partida guardada (L)",
+  "Switch between 3D and 2D (V)": "Cambiar entre 3D y 2D (V)",
+  "Load a save": "Cargar partida",
+  "Pick a save to go back to. The game saves by itself, and every time you press 💾 or beat a dungeon it keeps a copy here.": "Elige una partida a la que volver. El juego guarda solo, y cada vez que presionas 💾 o vences una mazmorra guarda una copia aquí.",
+  "Back": "Volver",
+  "Shop": "Tienda",
+  "Welcome, hero! What'll it be?": "¡Bienvenido, héroe! ¿Qué vas a llevar?",
+  "Leave shop": "Salir de la tienda",
+  "Choose a boss to fight again. Nightmare bosses are tougher, but beating one gives you 30 coins!": "Elige un jefe para pelear otra vez. Los jefes de pesadilla son más duros, ¡pero vencer a uno te da 30 monedas!",
+  "Leave shrine": "Salir del santuario",
+  "Awesome!": "¡Genial!",
+  "Quinn fainted!": "¡Quinn se desmayó!",
+  "The monsters got you. You dropped half your coins.": "Los monstruos te atraparon. Perdiste la mitad de tus monedas.",
+  "Try again": "Intentar otra vez",
+  "Skip": "Saltar",
+  "Victory!": "¡Victoria!",
+  "The Goblin King is defeated, and the land of Quinn is saved. You are a true hero!": "El Rey Goblin fue vencido, y la tierra de Quinn está a salvo. ¡Eres un verdadero héroe!",
+  "Play again": "Jugar otra vez",
+  "{} {} mode": "{} Modo {}",
+  "Space": "Espacio",
+  "🔑 Secret code": "🔑 Código secreto",
+  "Go": "Ir"
+};
+function TR(text, ...values) {
+  if (Array.isArray(text)) {                       // TR`text with ${things} in it`
+    const key = text.join('{}');
+    const parts = (LANG === 'es' && ES[key]) ? ES[key].split('{}') : text;
+    let out = parts[0];
+    values.forEach((v, i) => { out += v + parts[i + 1]; });
+    return out;
+  }
+  return (LANG === 'es' && ES[text]) || text;      // TR('plain text')
+}
+// Swap the words that are written straight into the page (titles, buttons...)
+function translatePage() {
+  const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+    const t = n.nodeValue.trim();
+    if (t && ES[t]) n.nodeValue = n.nodeValue.replace(t, ES[t]);
+  }
+  for (const el of document.querySelectorAll('[title]')) el.title = TR(el.title);
+  for (const el of document.querySelectorAll('h1')) if (ES[el.innerHTML.trim()]) el.innerHTML = ES[el.innerHTML.trim()];
+  document.title = TR(document.title);
+}
+// Pick a language, then start the game code
+(function () {
+  let last = null;
+  try { last = localStorage.getItem(LANG_KEY); } catch (e) {}
+  for (const b of document.querySelectorAll('#langPick button')) {
+    if (b.dataset.l === last) b.classList.add('last');
+    b.addEventListener('click', () => {
+      LANG = b.dataset.l;
+      try { localStorage.setItem(LANG_KEY, LANG); } catch (e) {}
+      document.documentElement.lang = LANG;
+      if (LANG === 'es') translatePage();
+      document.getElementById('langPick').hidden = true;
+      const game = document.createElement('script');
+      game.textContent = document.getElementById('gameCode').textContent;
+      document.body.appendChild(game);
+    }, { once: true });
+  }
+  // the 🌐 button on the title screen: reload to pick again
+  document.getElementById('langBtn').addEventListener('click', () => location.reload());
+})();
+</script>
+<script type="text/plain" id="gameCode">
 {
 // =====================================================
 //  SETTINGS: try changing these numbers!
@@ -4530,10 +5063,10 @@ const MID = Math.floor(MAP_SIZE / 2);   // the middle of the world, where Quinn 
 //   hp = monster health, speed = how fast they run, dmg = hearts you lose per hit,
 //   safe = how long you can't be hurt again after a hit, count = how many monsters roam
 const DIFFICULTIES = {
-  easy:   { name: 'Easy',   icon: '🌱', hp: 0.6, speed: 0.8,  dmg: 1, safe: 90, count: 0.7, about: 'Weaker, slower monsters and fewer of them. Great for exploring!' },
-  normal: { name: 'Normal', icon: '⚔️', hp: 1,   speed: 1,    dmg: 1, safe: 50, count: 1,   about: 'The adventure the way it was made.' },
-  hard:   { name: 'Hard',   icon: '💀', hp: 1.5, speed: 1.15, dmg: 2, safe: 40, count: 1.3, about: 'Tougher, faster monsters, more of them, and every hit takes 2 hearts!' },
-  extra:  { name: 'Extra Hard', icon: '🔥', hp: 2.2, speed: 1.3, dmg: 2, safe: 30, count: 1.5, about: 'For true legends only! Super tough, super fast monsters, you start with only 4 hearts, every hit takes 2 hearts, harder side quests, and you must 100% the game (every temple, dive spot and side quest) to face the King!' },
+  easy:   { name: TR('Easy'),   icon: '🌱', hp: 0.6, speed: 0.8,  dmg: 1, safe: 90, count: 0.7, about: TR('Weaker, slower monsters and fewer of them. Great for exploring!') },
+  normal: { name: TR('Normal'), icon: '⚔️', hp: 1,   speed: 1,    dmg: 1, safe: 50, count: 1,   about: TR('The adventure the way it was made.') },
+  hard:   { name: TR('Hard'),   icon: '💀', hp: 1.5, speed: 1.15, dmg: 2, safe: 40, count: 1.3, about: TR('Tougher, faster monsters, more of them, and every hit takes 2 hearts!') },
+  extra:  { name: TR('Extra Hard'), icon: '🔥', hp: 2.2, speed: 1.3, dmg: 2, safe: 30, count: 1.5, about: TR('For true legends only! Super tough, super fast monsters, you start with only 4 hearts, every hit takes 2 hearts, harder side quests, and you must 100% the game (every temple, dive spot and side quest) to face the King!') },
 };
 // CHARACTER CREATOR: pick Quinn's skin, hair and eye colors
 const LOOK_OPTIONS = {
@@ -4570,36 +5103,36 @@ const WORLD_SEED = 7;      // change this to get a totally different world!
 //  hp = health, chase = running speed, sees = how far away it spots you
 // =====================================================
 const MONSTERS = {
-  goblin:  { name: 'Goblin', hp: 3,  wander: 1.2, chase: 2.4, sees: 230,  size: 10, scale: 1.2, skin: '#7cc142', shirt: '#6e4a2a', coins: [1, 3],   knock: 1 },
+  goblin:  { name: TR('Goblin'), hp: 3,  wander: 1.2, chase: 2.4, sees: 230,  size: 10, scale: 1.2, skin: '#7cc142', shirt: '#6e4a2a', coins: [1, 3],   knock: 1 },
   warrior: { hp: 5,  wander: 1.4, chase: 2.9, sees: 300,  size: 10, scale: 1.3, skin: '#5fa83a', shirt: '#8c2b2b', coins: [2, 4],   knock: 1 },
-  archer:  { name: 'Goblin Archer', hp: 3,  wander: 1.2, chase: 2.2, sees: 340,  size: 10, scale: 1.2, skin: '#7cc142', shirt: '#2b5a8c', coins: [2, 4],   knock: 1, shoots: true },
+  archer:  { name: TR('Goblin Archer'), hp: 3,  wander: 1.2, chase: 2.2, sees: 340,  size: 10, scale: 1.2, skin: '#7cc142', shirt: '#2b5a8c', coins: [2, 4],   knock: 1, shoots: true },
   // ---- MORE MONSTERS out in the world. They all serve the Goblin King and wear his purple mark! ----
   //   body = what shape they are (no body = goblin-shaped)   flies = can fly over water
-  slime:    { name: 'Slime',       hp: 2,  wander: 0.8, chase: 1.9, sees: 200, size: 10, scale: 1.1, skin: '#6fd36a', coins: [1, 2], knock: 1.2, body: 'slime' },
-  lavaSlime:{ name: 'Lava Slime',  hp: 5,  wander: 0.8, chase: 2.0, sees: 220, size: 11, scale: 1.2, skin: '#ff6a1a', coins: [2, 4], knock: 1.0, body: 'slime', glowy: true },
-  bogSlime: { name: 'Bog Slime',   hp: 4,  wander: 0.8, chase: 2.0, sees: 220, size: 11, scale: 1.2, skin: '#7a8a3a', coins: [2, 3], knock: 1.0, body: 'slime' },
-  wolf:     { name: 'Wolf',        hp: 4,  wander: 1.6, chase: 3.4, sees: 260, size: 11, scale: 1.2, skin: '#6b6f78', coins: [2, 4], knock: 1.0, body: 'beast' },
-  snowWolf: { name: 'Snow Wolf',   hp: 6,  wander: 1.6, chase: 3.5, sees: 280, size: 11, scale: 1.3, skin: '#e8eef4', coins: [3, 5], knock: 0.9, body: 'beast' },
-  golem:    { name: 'Rock Golem',  hp: 12, wander: 0.7, chase: 1.5, sees: 240, size: 14, scale: 1.7, skin: '#7d7f88', coins: [4, 7], knock: 0.3, body: 'golem' },
-  crab:     { name: 'Crab',        hp: 4,  wander: 1.2, chase: 2.4, sees: 220, size: 11, scale: 1.2, skin: '#e0573a', coins: [2, 3], knock: 0.9, body: 'crab' },
-  scorpion: { name: 'Scorpion',    hp: 6,  wander: 1.3, chase: 2.9, sees: 260, size: 11, scale: 1.3, skin: '#a8742e', coins: [3, 5], knock: 0.8, body: 'crab', stinger: true },
-  bat:      { name: 'Bat',         hp: 2,  wander: 2.0, chase: 3.2, sees: 260, size: 9,  scale: 1.0, skin: '#4a3a5a', coins: [1, 3], knock: 1.3, body: 'bat', flies: true },
-  skeleton: { name: 'Skeleton Archer', hp: 4, wander: 1.1, chase: 2.2, sees: 340, size: 10, scale: 1.2, skin: '#ece6d6', shirt: '#4a4455', pants: '#d8d0bc', coins: [2, 4], knock: 1, shoots: true, skull: true, noEars: true },
-  imp:      { name: 'Fire Imp',    hp: 3,  wander: 1.6, chase: 3.3, sees: 260, size: 9,  scale: 1.0, skin: '#d8402a', shirt: '#3a1a1a', pants: '#a8301e', coins: [2, 3], knock: 1.2, horns: true, tail: true },
-  mummyKid: { name: 'Mummy',       hp: 6,  wander: 0.9, chase: 2.0, sees: 240, size: 10, scale: 1.25, skin: '#d9cfa8', shirt: '#bfb08a', pants: '#cfc39a', coins: [3, 5], knock: 0.8, wrapped: true, noEars: true },
+  slime:    { name: TR('Slime'),       hp: 2,  wander: 0.8, chase: 1.9, sees: 200, size: 10, scale: 1.1, skin: '#6fd36a', coins: [1, 2], knock: 1.2, body: 'slime' },
+  lavaSlime:{ name: TR('Lava Slime'),  hp: 5,  wander: 0.8, chase: 2.0, sees: 220, size: 11, scale: 1.2, skin: '#ff6a1a', coins: [2, 4], knock: 1.0, body: 'slime', glowy: true },
+  bogSlime: { name: TR('Bog Slime'),   hp: 4,  wander: 0.8, chase: 2.0, sees: 220, size: 11, scale: 1.2, skin: '#7a8a3a', coins: [2, 3], knock: 1.0, body: 'slime' },
+  wolf:     { name: TR('Wolf'),        hp: 4,  wander: 1.6, chase: 3.4, sees: 260, size: 11, scale: 1.2, skin: '#6b6f78', coins: [2, 4], knock: 1.0, body: 'beast' },
+  snowWolf: { name: TR('Snow Wolf'),   hp: 6,  wander: 1.6, chase: 3.5, sees: 280, size: 11, scale: 1.3, skin: '#e8eef4', coins: [3, 5], knock: 0.9, body: 'beast' },
+  golem:    { name: TR('Rock Golem'),  hp: 12, wander: 0.7, chase: 1.5, sees: 240, size: 14, scale: 1.7, skin: '#7d7f88', coins: [4, 7], knock: 0.3, body: 'golem' },
+  crab:     { name: TR('Crab'),        hp: 4,  wander: 1.2, chase: 2.4, sees: 220, size: 11, scale: 1.2, skin: '#e0573a', coins: [2, 3], knock: 0.9, body: 'crab' },
+  scorpion: { name: TR('Scorpion'),    hp: 6,  wander: 1.3, chase: 2.9, sees: 260, size: 11, scale: 1.3, skin: '#a8742e', coins: [3, 5], knock: 0.8, body: 'crab', stinger: true },
+  bat:      { name: TR('Bat'),         hp: 2,  wander: 2.0, chase: 3.2, sees: 260, size: 9,  scale: 1.0, skin: '#4a3a5a', coins: [1, 3], knock: 1.3, body: 'bat', flies: true },
+  skeleton: { name: TR('Skeleton Archer'), hp: 4, wander: 1.1, chase: 2.2, sees: 340, size: 10, scale: 1.2, skin: '#ece6d6', shirt: '#4a4455', pants: '#d8d0bc', coins: [2, 4], knock: 1, shoots: true, skull: true, noEars: true },
+  imp:      { name: TR('Fire Imp'),    hp: 3,  wander: 1.6, chase: 3.3, sees: 260, size: 9,  scale: 1.0, skin: '#d8402a', shirt: '#3a1a1a', pants: '#a8301e', coins: [2, 3], knock: 1.2, horns: true, tail: true },
+  mummyKid: { name: TR('Mummy'),       hp: 6,  wander: 0.9, chase: 2.0, sees: 240, size: 10, scale: 1.25, skin: '#d9cfa8', shirt: '#bfb08a', pants: '#cfc39a', coins: [3, 5], knock: 0.8, wrapped: true, noEars: true },
   // Marina's HARD side quest: huge gold goblins guarding her stolen pearls
   champion:{ hp: 35, wander: 1.3, chase: 2.8, sees: 280,  size: 13, scale: 1.7, skin: '#d9b13a', shirt: '#3b2a5a', coins: [6, 10],  knock: 0.5, horns: true, champion: true },
   // BOSSES: one at the end of each dungeon
-  brute:   { hp: 60, wander: 1.0, chase: 1.8, sees: 280,  size: 16, scale: 2.1, skin: '#4f8a2e', shirt: '#4a4a55', coins: [8, 12],  knock: 0.35, boss: 'Big Brute' },
-  thorn:   { hp: 40, wander: 1.1, chase: 2.2, sees: 300,  size: 16, scale: 2.2, skin: '#4f9a3a', shirt: '#3f6b22', coins: [9, 14],  knock: 0.32, boss: 'Thorn Goblin', leafy: true },
-  ogre:    { hp: 80, wander: 1.0, chase: 2.0, sees: 300,  size: 18, scale: 2.4, skin: '#d0603a', shirt: '#4a2018', coins: [10, 15], knock: 0.3,  boss: 'Lava Ogre', horns: true },
-  shark:   { hp: 130, wander: 1.2, chase: 2.4, sees: 300,  size: 16, scale: 2.2, skin: '#5b8fb0', shirt: '#2b4a6b', coins: [12, 16], knock: 0.3,  boss: 'Shark Goblin', fin: true },
-  knight:  { hp: 170, wander: 1.2, chase: 2.6, sees: 320,  size: 16, scale: 2.1, skin: '#5fa83a', shirt: '#5c6270', coins: [12, 18], knock: 0.25, boss: 'Goblin Knight', plume: true },
+  brute:   { hp: 60, wander: 1.0, chase: 1.8, sees: 280,  size: 16, scale: 2.1, skin: '#4f8a2e', shirt: '#4a4a55', coins: [8, 12],  knock: 0.35, boss: TR('Big Brute') },
+  thorn:   { hp: 40, wander: 1.1, chase: 2.2, sees: 300,  size: 16, scale: 2.2, skin: '#4f9a3a', shirt: '#3f6b22', coins: [9, 14],  knock: 0.32, boss: TR('Thorn Goblin'), leafy: true },
+  ogre:    { hp: 80, wander: 1.0, chase: 2.0, sees: 300,  size: 18, scale: 2.4, skin: '#d0603a', shirt: '#4a2018', coins: [10, 15], knock: 0.3,  boss: TR('Lava Ogre'), horns: true },
+  shark:   { hp: 130, wander: 1.2, chase: 2.4, sees: 300,  size: 16, scale: 2.2, skin: '#5b8fb0', shirt: '#2b4a6b', coins: [12, 16], knock: 0.3,  boss: TR('Shark Goblin'), fin: true },
+  knight:  { hp: 170, wander: 1.2, chase: 2.6, sees: 320,  size: 16, scale: 2.1, skin: '#5fa83a', shirt: '#5c6270', coins: [12, 18], knock: 0.25, boss: TR('Goblin Knight'), plume: true },
   // SHIELD DUNGEON BOSSES
-  yeti:    { hp: 70,  wander: 1.1, chase: 2.3, sees: 300,  size: 16, scale: 2.2, skin: '#e8f2f8', shirt: '#7fb0d8', coins: [10, 14], knock: 0.32, boss: 'Frost Yeti', horns: true },
-  bog:     { hp: 130, wander: 1.0, chase: 2.2, sees: 300,  size: 17, scale: 2.3, skin: '#6b8a3a', shirt: '#3a4a2a', coins: [12, 16], knock: 0.3,  boss: 'Bog Monster', leafy: true },
-  mummy:   { hp: 200, wander: 1.1, chase: 2.5, sees: 320,  size: 16, scale: 2.2, skin: '#d9cfa8', shirt: '#bfb08a', coins: [14, 20], knock: 0.25, boss: 'Mummy Pharaoh', wrapped: true, pharaoh: true },
-  king:    { hp: 600, wander: 1.0, chase: 1.9, sees: 2000, size: 22, scale: 3.0, skin: '#7cc142', shirt: '#5b2a7a', coins: [0, 0],   knock: 0.12, boss: 'Goblin King', crown: true },
+  yeti:    { hp: 70,  wander: 1.1, chase: 2.3, sees: 300,  size: 16, scale: 2.2, skin: '#e8f2f8', shirt: '#7fb0d8', coins: [10, 14], knock: 0.32, boss: TR('Frost Yeti'), horns: true },
+  bog:     { hp: 130, wander: 1.0, chase: 2.2, sees: 300,  size: 17, scale: 2.3, skin: '#6b8a3a', shirt: '#3a4a2a', coins: [12, 16], knock: 0.3,  boss: TR('Bog Monster'), leafy: true },
+  mummy:   { hp: 200, wander: 1.1, chase: 2.5, sees: 320,  size: 16, scale: 2.2, skin: '#d9cfa8', shirt: '#bfb08a', coins: [14, 20], knock: 0.25, boss: TR('Mummy Pharaoh'), wrapped: true, pharaoh: true },
+  king:    { hp: 600, wander: 1.0, chase: 1.9, sees: 2000, size: 22, scale: 3.0, skin: '#7cc142', shirt: '#5b2a7a', coins: [0, 0],   knock: 0.12, boss: TR('Goblin King'), crown: true },
 };
 
 // =====================================================
@@ -4607,12 +5140,12 @@ const MONSTERS = {
 //  You need the LAST one to beat the boss!
 //  power: each sword's special effect!
 const SWORDS = [
-  { name: 'Old Sword',       damage: 1, knock: 1,   power: 'No power. It\'s old!',      trail: 'rgba(255,255,255,.35)' },
-  { name: 'Grass Sword',     damage: 2, knock: 1.1, power: 'Vines slow enemies down',   vines: true,  trail: 'rgba(110,220,90,.6)',  sparks: ['#6ddc5a', '#b8ff9a', '#2e9e3a'] },
-  { name: 'Iron Sword',      damage: 3, knock: 2.6, power: 'Mega knockback',            trail: 'rgba(200,225,255,.55)' },
-  { name: 'Fire Sword',      damage: 4, knock: 1.2, power: 'Sets enemies on fire',      burn: true,   trail: 'rgba(255,120,30,.6)',  sparks: ['#ff7a1a', '#ffd23f', '#e5394f'] },
-  { name: 'Tidal Sword',     damage: 5, knock: 1,   power: 'Traps enemies in bubbles',  bubble: true, trail: 'rgba(80,170,255,.6)',  sparks: ['#7fc8f8', '#ffffff', '#3fa0ff'] },
-  { name: 'Legendary Blade', damage: 6, knock: 1.5, power: 'Shoots beams of light',     beam: true, trail: 'rgba(127,240,255,.65)', sparks: ['#7ff0ff', '#ffffff', '#f2c230'] },
+  { name: TR('Old Sword'),       damage: 1, knock: 1,   power: TR('No power. It\'s old!'),      trail: 'rgba(255,255,255,.35)' },
+  { name: TR('Grass Sword'),     damage: 2, knock: 1.1, power: TR('Vines slow enemies down'),   vines: true,  trail: 'rgba(110,220,90,.6)',  sparks: ['#6ddc5a', '#b8ff9a', '#2e9e3a'] },
+  { name: TR('Iron Sword'),      damage: 3, knock: 2.6, power: TR('Mega knockback'),            trail: 'rgba(200,225,255,.55)' },
+  { name: TR('Fire Sword'),      damage: 4, knock: 1.2, power: TR('Sets enemies on fire'),      burn: true,   trail: 'rgba(255,120,30,.6)',  sparks: ['#ff7a1a', '#ffd23f', '#e5394f'] },
+  { name: TR('Tidal Sword'),     damage: 5, knock: 1,   power: TR('Traps enemies in bubbles'),  bubble: true, trail: 'rgba(80,170,255,.6)',  sparks: ['#7fc8f8', '#ffffff', '#3fa0ff'] },
+  { name: TR('Legendary Blade'), damage: 6, knock: 1.5, power: TR('Shoots beams of light'),     beam: true, trail: 'rgba(127,240,255,.65)', sparks: ['#7ff0ff', '#ffffff', '#f2c230'] },
 ];
 
 // =====================================================
@@ -4621,10 +5154,10 @@ const SWORDS = [
 //  bombHurt = how many hearts you lose if you're caught in your own bomb blast
 // =====================================================
 const SHIELDS = [
-  { name: 'Wooden Shield',    block: 0.25, bombHurt: 3, color: '#b07a45', edge: '#6b4321', emblem: '#e8c35a' },
-  { name: 'Iron Shield',      block: 0.35, bombHurt: 2, color: '#aab2bd', edge: '#5c6470', emblem: '#e5394f' },
-  { name: "Knight's Shield",  block: 0.45, bombHurt: 1, color: '#c9d1db', edge: '#2b4a8c', emblem: '#f2c230' },
-  { name: 'Legendary Shield', block: 0.60, bombHurt: 0, color: '#f2c230', edge: '#2bb5c8', emblem: '#ffffff', glow: true },
+  { name: TR('Wooden Shield'),    block: 0.25, bombHurt: 3, color: '#b07a45', edge: '#6b4321', emblem: '#e8c35a' },
+  { name: TR('Iron Shield'),      block: 0.35, bombHurt: 2, color: '#aab2bd', edge: '#5c6470', emblem: '#e5394f' },
+  { name: TR("Knight's Shield"),  block: 0.45, bombHurt: 1, color: '#c9d1db', edge: '#2b4a8c', emblem: '#f2c230' },
+  { name: TR('Legendary Shield'), block: 0.60, bombHurt: 0, color: '#f2c230', edge: '#2bb5c8', emblem: '#ffffff', glow: true },
 ];
 const blockPercent = (i) => Math.round(SHIELDS[i].block * 100) + '%';
 
@@ -4636,7 +5169,7 @@ const blockPercent = (i) => Math.round(SHIELDS[i].block * 100) + '%';
 //   g = goblin warrior   a = goblin archer   B = the dungeon's BOSS   K = Goblin King
 // =====================================================
 const DUNGEONS = [
-  { name: 'Forest Temple', reward: 1, boss: 'thorn', floor: ['#6f8a5c', '#678252'], wall: ['#3f5a2f', '#2f4a22'], rooms: [
+  { name: TR('Forest Temple'), reward: 1, boss: 'thorn', floor: ['#6f8a5c', '#678252'], wall: ['#3f5a2f', '#2f4a22'], rooms: [
     [ // room 1
       "#################",
       "#E......#.......#",
@@ -4677,7 +5210,7 @@ const DUNGEONS = [
       "#################",
     ],
   ]},
-  { name: 'Iron Mine', reward: 2, boss: 'brute', floor: ['#6e5d4c', '#665645'], wall: ['#4a4a52', '#38383f'], rooms: [
+  { name: TR('Iron Mine'), reward: 2, boss: 'brute', floor: ['#6e5d4c', '#665645'], wall: ['#4a4a52', '#38383f'], rooms: [
     [ // room 1
       "#################",
       "#...............#",
@@ -4718,7 +5251,7 @@ const DUNGEONS = [
       "#################",
     ],
   ]},
-  { name: 'Fire Temple', reward: 3, boss: 'ogre', lava: true, floor: ['#6b3a2e', '#633428'], wall: ['#3a1a14', '#2a120e'], rooms: [
+  { name: TR('Fire Temple'), reward: 3, boss: 'ogre', lava: true, floor: ['#6b3a2e', '#633428'], wall: ['#3a1a14', '#2a120e'], rooms: [
     [ // room 1
       "#################",
       "#E.....~~~......#",
@@ -4759,7 +5292,7 @@ const DUNGEONS = [
       "#################",
     ],
   ]},
-  { name: 'Ocean Temple', reward: 4, boss: 'shark', bubbles: true, floor: ['#3f7f8c', '#3a7684'], wall: ['#1f4f5a', '#163b44'], rooms: [
+  { name: TR('Ocean Temple'), reward: 4, boss: 'shark', bubbles: true, floor: ['#3f7f8c', '#3a7684'], wall: ['#1f4f5a', '#163b44'], rooms: [
     [ // room 1
       "#################",
       "#E.....~~~~.#.$.#",
@@ -4800,7 +5333,7 @@ const DUNGEONS = [
       "#################",
     ],
   ]},
-  { name: 'Dark Castle', reward: 5, boss: 'knight', floor: ['#4d475c', '#464054'], wall: ['#2c2738', '#1e1a27'], rooms: [
+  { name: TR('Dark Castle'), reward: 5, boss: 'knight', floor: ['#4d475c', '#464054'], wall: ['#2c2738', '#1e1a27'], rooms: [
     [ // room 1
       "#################",
       "#E..#.......#...#",
@@ -4841,7 +5374,7 @@ const DUNGEONS = [
       "#################",
     ],
   ]},
-  { name: 'Goblin King\'s Lair', reward: 0, boss: 'brute', floor: ['#3d2a2a', '#362424'], wall: ['#1f1414', '#140d0d'], rooms: [
+  { name: TR('Goblin King\'s Lair'), reward: 0, boss: 'brute', floor: ['#3d2a2a', '#362424'], wall: ['#1f1414', '#140d0d'], rooms: [
     [ // room 1
       "#################",
       "#...............#",
@@ -4873,7 +5406,7 @@ const DUNGEONS = [
   ]},
   // ---- SHIELD DUNGEONS: each one has a better shield as its prize! ----
   // needs = which dungeon you must beat first.  shieldReward = which shield is in the chest.
-  { name: 'Frost Cavern', where: 'in the snowy northeast', reward: 0, shieldReward: 2, needs: 7, boss: 'yeti', floor: ['#b9d3e3', '#b0cadb'], wall: ['#6d8ca6', '#55728a'], rooms: [
+  { name: TR('Frost Cavern'), where: TR('in the snowy northeast'), reward: 0, shieldReward: 2, needs: 7, boss: 'yeti', floor: ['#b9d3e3', '#b0cadb'], wall: ['#6d8ca6', '#55728a'], rooms: [
     [ // room 1
       "#################",
       "#E.....#........#",
@@ -4914,7 +5447,7 @@ const DUNGEONS = [
       "#################",
     ],
   ]},
-  { name: 'Swamp Ruins', where: 'in the swampy northwest', reward: 0, shieldReward: 1, needs: 1, fireArrows: true, boss: 'bog', floor: ['#5d6b48', '#566444'], wall: ['#3c4733', '#2f3828'], rooms: [
+  { name: TR('Swamp Ruins'), where: TR('in the swampy northwest'), reward: 0, shieldReward: 1, needs: 1, fireArrows: true, boss: 'bog', floor: ['#5d6b48', '#566444'], wall: ['#3c4733', '#2f3828'], rooms: [
     [ // room 1
       "#################",
       "#E..~~~..#......#",
@@ -4955,7 +5488,7 @@ const DUNGEONS = [
       "#################",
     ],
   ]},
-  { name: 'Sand Pyramid', where: 'in the desert down south', reward: 0, shieldReward: 3, needs: 6, boss: 'mummy', floor: ['#d8b66c', '#cfad64'], wall: ['#a5803f', '#8c6b33'], rooms: [
+  { name: TR('Sand Pyramid'), where: TR('in the desert down south'), reward: 0, shieldReward: 3, needs: 6, boss: 'mummy', floor: ['#d8b66c', '#cfad64'], wall: ['#a5803f', '#8c6b33'], rooms: [
     [ // room 1
       "#################",
       "#E......#.....a.#",
@@ -5007,13 +5540,13 @@ const lairSealed = () => inv.bestSword < LAST_SWORD || inv.shield < BEST_SHIELD 
 // EXTRA HARD: you must 100% the game before the King's door opens!
 function extraMissing() {
   if (difficulty !== 'extra') return [];
-  const out = [], plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
+  const out = [], plural = (n, one, many) => `${n} ${TR(n === 1 ? one : many)}`;
   const temples = DUNGEONS.map((d, i) => i).filter(i => i !== LAIR && !cleared[i]);
-  if (temples.length) out.push(plural(temples.length, 'temple') + ' (' + temples.map(i => DUNGEONS[i].name).join(', ') + ')');
+  if (temples.length) out.push(plural(temples.length, 'temple', 'temples') + ' (' + temples.map(i => DUNGEONS[i].name).join(', ') + ')');
   const dives = SECRETS.length - secretsFound.filter(f => f).length;
-  if (dives) out.push(plural(dives, 'dive spot'));
+  if (dives) out.push(plural(dives, 'dive spot', 'dive spots'));
   const quests = ALL_QUESTS.length - questsDone();
-  if (quests) out.push(plural(quests, 'side quest'));
+  if (quests) out.push(plural(quests, 'side quest', 'side quests'));
   return out;
 }
 const dungeonLocked = (i) => dungeonNeeds(i) >= 0 && !cleared[dungeonNeeds(i)];
@@ -5023,8 +5556,8 @@ const dungeonLocked = (i) => dungeonNeeds(i) >= 0 && !cleared[dungeonNeeds(i)];
 //  Each one has a dive spot in a pond (tx, ty) and a treasure chest (T).
 // =====================================================
 const SECRETS = [
-  { name: 'Sunken Ship', where: [-4, -16], rewardTitle: 'You found a Heart Crystal!', pic: 'heart',
-    rewardText: 'It gives you +1 max heart! The old sailors hid it on their ship long ago.',
+  { name: TR('Sunken Ship'), where: [-4, -16], rewardTitle: TR('You found a Heart Crystal!'), pic: 'heart',
+    rewardText: TR('It gives you +1 max heart! The old sailors hid it on their ship long ago.'),
     reward: () => { hero.maxHearts++; hero.hearts = hero.maxHearts; },
     layout: [
       "#################",
@@ -5039,8 +5572,8 @@ const SECRETS = [
       "#.....~~........#",
       "#################",
     ] },
-  { name: 'Coral Garden', where: [-14, 11], rewardTitle: 'You found a mermaid\'s treasure!', pic: 'potion',
-    rewardText: '4 potions and 20 coins! The coral sparkles all around you.',
+  { name: TR('Coral Garden'), where: [-14, 11], rewardTitle: TR('You found a mermaid\'s treasure!'), pic: 'potion',
+    rewardText: TR('4 potions and 20 coins! The coral sparkles all around you.'),
     reward: () => { inv.potions += 4; inv.coins += 20; },
     layout: [
       "#################",
@@ -5055,8 +5588,8 @@ const SECRETS = [
       "#$.~~...g...~~.$#",
       "#################",
     ] },
-  { name: 'Pirate Grotto', where: [-6, 26], rewardTitle: 'You found the pirate treasure!', pic: 'bomb',
-    rewardText: '40 coins and 5 bombs! Arrr, the goblin pirates won\'t be happy about this.',
+  { name: TR('Pirate Grotto'), where: [-6, 26], rewardTitle: TR('You found the pirate treasure!'), pic: 'bomb',
+    rewardText: TR('40 coins and 5 bombs! Arrr, the goblin pirates won\'t be happy about this.'),
     reward: () => { inv.coins += 40; inv.bombs += 5; },
     layout: [
       "#################",
@@ -5071,9 +5604,9 @@ const SECRETS = [
       "#$$....#.....g..#",
       "#################",
     ] },
-  { name: 'Crystal Cave', where: [14, -20], rewardTitle: 'You found a crystal bow!', pic: 'bow',
+  { name: TR('Crystal Cave'), where: [14, -20], rewardTitle: TR('You found a crystal bow!'), pic: 'bow',
     floor: ['#8f86b8', '#857cad'], wall: ['#4a3f7a', '#3a3066'],
-    rewardText: '30 arrows and 15 coins! (And if you didn\'t have a bow yet, now you do!)',
+    rewardText: TR('30 arrows and 15 coins! (And if you didn\'t have a bow yet, now you do!)'),
     reward: () => { inv.bow = true; inv.arrows += 30; inv.coins += 15; },
     layout: [
       "#################",
@@ -5088,9 +5621,9 @@ const SECRETS = [
       "#..$$...........#",
       "#################",
     ] },
-  { name: 'Octopus Den', where: [-27, -27], rewardTitle: 'You found a Heart Crystal!', pic: 'heart',
+  { name: TR('Octopus Den'), where: [-27, -27], rewardTitle: TR('You found a Heart Crystal!'), pic: 'heart',
     floor: ['#6b5a7a', '#625270'], wall: ['#2f2240', '#241a33'],
-    rewardText: 'It gives you +1 max heart! That was a tough den. Great fighting!',
+    rewardText: TR('It gives you +1 max heart! That was a tough den. Great fighting!'),
     reward: () => { hero.maxHearts++; hero.hearts = hero.maxHearts; },
     layout: [
       "#################",
@@ -5105,9 +5638,9 @@ const SECRETS = [
       "#$.............$#",
       "#################",
     ] },
-  { name: 'Mermaid Lagoon', where: [-26, 12], rewardTitle: 'You found a mermaid\'s gift!', pic: 'potion',
+  { name: TR('Mermaid Lagoon'), where: [-26, 12], rewardTitle: TR('You found a mermaid\'s gift!'), pic: 'potion',
     floor: ['#e0c98f', '#d6bf85'], wall: ['#e07a9a', '#c8607f'],
-    rewardText: '5 potions! A friendly mermaid left these for brave heroes.',
+    rewardText: TR('5 potions! A friendly mermaid left these for brave heroes.'),
     reward: () => { inv.potions += 5; },
     layout: [
       "#################",
@@ -5122,9 +5655,9 @@ const SECRETS = [
       "#~~~.........~~~#",
       "#################",
     ] },
-  { name: 'Turtle Cove', where: [17, 16], rewardTitle: 'You found the turtle king\'s gold!', pic: 'coin',
+  { name: TR('Turtle Cove'), where: [17, 16], rewardTitle: TR('You found the turtle king\'s gold!'), pic: 'coin',
     floor: ['#9fbf8a', '#95b580'], wall: ['#4f7a3a', '#3f6a2f'],
-    rewardText: '50 coins! The old turtle king says thanks for scaring off the goblins.',
+    rewardText: TR('50 coins! The old turtle king says thanks for scaring off the goblins.'),
     reward: () => { inv.coins += 50; },
     layout: [
       "#################",
@@ -5145,12 +5678,12 @@ const secretsFound = SECRETS.map(() => false);   // the Legendary Blade
 // The details of each sword's power (uses the settings, so it's always right!)
 function powerDetails(i) {
   const sw = SWORDS[i];
-  if (sw.vines) return `Tangled enemies move at ${Math.round(VINE_SLOW * 100)}% speed for ${VINE_SECONDS} seconds`;
-  if (sw.burn) return `Burns for ${BURN_SECONDS} seconds, ${BURN_DAMAGE} damage every second`;
-  if (sw.bubble) return `Enemies can't move or attack for ${BUBBLE_SECONDS} seconds`;
-  if (sw.beam) return `Beam does up to ${BEAM_DAMAGE} damage, less far away. Breaks the King's crown!`;
-  if (sw.knock > 2) return 'Hits send enemies flying back';
-  return 'Upgrade it in the dungeons!';
+  if (sw.vines) return TR`Tangled enemies move at ${Math.round(VINE_SLOW * 100)}% speed for ${VINE_SECONDS} seconds`;
+  if (sw.burn) return TR`Burns for ${BURN_SECONDS} seconds, ${BURN_DAMAGE} damage every second`;
+  if (sw.bubble) return TR`Enemies can't move or attack for ${BUBBLE_SECONDS} seconds`;
+  if (sw.beam) return TR`Beam does up to ${BEAM_DAMAGE} damage, less far away. Breaks the King's crown!`;
+  if (sw.knock > 2) return TR('Hits send enemies flying back');
+  return TR('Upgrade it in the dungeons!');
 }
 const MONSTER_LETTERS = { g: 'warrior', a: 'archer', K: 'king' };
 
@@ -5178,33 +5711,33 @@ const bossHearts = [];   // which bosses already gave you a bonus heart
 //  THE SHOP: change prices or add new things here!
 // =====================================================
 const SHOP_ITEMS = [
-  { name: 'Bow + 15 arrows', icon: 'bow', price: 15,
+  { name: TR('Bow + 15 arrows'), icon: 'bow', price: 15,
     canBuy: () => !inv.bow, buy: () => { inv.bow = true; inv.arrows += 15; } },
-  { name: '15 arrows', icon: 'bow', price: 5,
+  { name: TR('15 arrows'), icon: 'bow', price: 5,
     canBuy: () => inv.bow, buy: () => { inv.arrows += 15; } },
-  { name: '10 fire arrows', icon: 'fireArrow', price: 8,           // only after you find them in the Swamp Ruins!
+  { name: TR('10 fire arrows'), icon: 'fireArrow', price: 8,           // only after you find them in the Swamp Ruins!
     canBuy: () => inv.fireBow, buy: () => { inv.fireArrows += 10; } },
-  { name: '3 bombs', icon: 'bomb', price: 15,
+  { name: TR('3 bombs'), icon: 'bomb', price: 15,
     canBuy: () => true, buy: () => { inv.bombs += 3; } },
   // Extra Hard: potions are a bargain! 6 potions for just 1 coin
-  { name: () => difficulty === 'extra' ? '🔥 6 potions (each heals 3 hearts)' : '3 potions (each heals 3 hearts)', icon: 'potion',
+  { name: () => difficulty === 'extra' ? TR('🔥 6 potions (each heals 3 hearts)') : TR('3 potions (each heals 3 hearts)'), icon: 'potion',
     get price() { return difficulty === 'extra' ? 1 : 4; },
     canBuy: () => true, buy: () => { inv.potions += difficulty === 'extra' ? 6 : 3; } },
   // Swords you've unlocked can be bought back here! (The Legendary Blade is too special to sell.)
   ...[5, 20, 35, 50, 65].map((price, i) => ({ sword: i, price,
     show: () => inv.bestSword > i,                     // only once you've unlocked a better sword
-    name: () => inv.swords[i] ? `${SWORDS[i].name} (you have it)` : `${SWORDS[i].name}: ${SWORDS[i].power}`,
+    name: () => inv.swords[i] ? TR`${SWORDS[i].name} (you have it)` : `${SWORDS[i].name}: ${SWORDS[i].power}`,
     canBuy: () => !inv.swords[i],
-    buy: () => { inv.swords[i] = true; toast(`You bought the ${SWORDS[i].name}! Tap ⇄ next to your sword (or press Q) to switch swords.`); } })),
+    buy: () => { inv.swords[i] = true; toast(TR`You bought the ${SWORDS[i].name}! Tap ⇄ next to your sword (or press Q) to switch swords.`); } })),
 ];
 // Switch to your next sword (tap ⇄ next to the sword, or press Q)
 function ownedSwords() { return SWORDS.map((_, i) => i).filter(i => inv.swords[i]); }
 function switchSword() {
   const own = ownedSwords();
-  if (own.length < 2) return toast('You only have one sword. Buy back old swords at the shop!');
+  if (own.length < 2) return toast(TR('You only have one sword. Buy back old swords at the shop!'));
   inv.sword = own[(own.indexOf(inv.sword) + 1) % own.length];
   const sw = SWORDS[inv.sword];
-  toast(`⚔️ ${sw.name}: ${inv.sword === 0 ? 'no power' : sw.power.toLowerCase()} (damage ${sw.damage})`);
+  toast(TR`⚔️ ${sw.name}: ${inv.sword === 0 ? TR('no power') : sw.power.toLowerCase()} (damage ${sw.damage})`);
   updateHUD();
 }
 
@@ -5425,115 +5958,115 @@ const questBase = {};     // what each stat was when you accepted the quest
 // Every villager has a LIST of quests. Finish one and they give you the next!
 // Quest kinds:  count: 'stat' + need   |   items: [spots to find]   |   check: () => true when done   |   deliver: 'Villager Name'
 const VILLAGERS = [
-  { name: 'Farmer Fern', look: 'farmer', tx: MID - R(5), ty: MID + R(3), quests: [
-    { id: 'crops', title: 'Goblin Trouble', count: 'goblins', need: 10, what: 'goblins beaten',
-      ask: 'Goblins keep stomping on my carrots! Could you defeat 10 goblins out here in the fields?',
-      rewardText: '20 coins + 2 potions', reward: () => { inv.coins += 20; inv.potions += 2; },
-      thanks: 'My carrots are safe! Here, take these. You earned them!' },
-    { id: 'mushrooms', title: 'Mushroom Soup', item: 'mushroom', what: 'mushrooms',
+  { name: TR('Farmer Fern'), look: 'farmer', tx: MID - R(5), ty: MID + R(3), quests: [
+    { id: 'crops', title: TR('Goblin Trouble'), count: 'goblins', need: 10, what: TR('goblins beaten'),
+      ask: TR('Goblins keep stomping on my carrots! Could you defeat 10 goblins out here in the fields?'),
+      rewardText: TR('20 coins + 2 potions'), reward: () => { inv.coins += 20; inv.potions += 2; },
+      thanks: TR('My carrots are safe! Here, take these. You earned them!') },
+    { id: 'mushrooms', title: TR('Mushroom Soup'), item: 'mushroom', what: 'mushrooms',
       items: [[MID - R(10), MID + R(8)], [MID - R(17), MID + R(16)], [MID - R(8), MID + R(15)], [MID - R(19), MID + R(6)], [MID - R(13), MID + R(21)]],
-      ask: 'I want to make my famous mushroom soup! Can you find 5 red mushrooms in the forests to the southwest?',
-      rewardText: '3 potions', reward: () => { inv.potions += 3; },
-      thanks: 'Mmm, smell that! Here, my soup potions heal you right up.',
-      after: 'Thanks to you, my carrots AND my soup are the best in Quinn.' } ] },
-  { name: 'Little Pip', look: 'kid', tx: MID + R(6), ty: MID - R(2), quests: [
-    { id: 'kitty', title: 'Lost Kitty',
-      progress: () => questData.hasCat ? 'bring Whiskers to Pip' : 'find Whiskers (north path)',
+      ask: TR('I want to make my famous mushroom soup! Can you find 5 red mushrooms in the forests to the southwest?'),
+      rewardText: TR('3 potions'), reward: () => { inv.potions += 3; },
+      thanks: TR('Mmm, smell that! Here, my soup potions heal you right up.'),
+      after: TR('Thanks to you, my carrots AND my soup are the best in Quinn.') } ] },
+  { name: TR('Little Pip'), look: 'kid', tx: MID + R(6), ty: MID - R(2), quests: [
+    { id: 'kitty', title: TR('Lost Kitty'),
+      progress: () => questData.hasCat ? TR('bring Whiskers to Pip') : TR('find Whiskers (north path)'),
       isDone: () => questData.hasCat,
-      ask: 'My kitty Whiskers ran away! I last saw her near the path going north, to the Forest Temple. Can you bring her home?',
-      waiting: 'Did you find Whiskers yet? She likes the path going north.',
-      rewardText: '+1 max heart (my lucky charm!)', reward: () => { hero.maxHearts++; hero.hearts = hero.maxHearts; },
-      thanks: 'WHISKERS! You found her! Take my lucky heart charm. It makes you tougher!' },
-    { id: 'drawing', title: "Pip's Drawing", deliver: 'Old Bram',
-      ask: 'I drew a picture of Old Bram with a GIANT bow! Can you bring it to him? He lives west of the big crossroads.',
-      deliverText: 'A drawing from little Pip? It\'s me, with a GIANT bow! I\'ll hang it right on my wall. Tell Pip thank you!',
-      rewardText: '15 coins', reward: () => { inv.coins += 15; },
-      thanks: 'He liked it? YAY! Here, you can have my piggy bank coins.',
-      after: 'Whiskers says meow. That means thank you.' } ] },
-  { name: 'Old Bram', look: 'old', tx: MID - R(5), ty: MID - R(4), quests: [
-    { id: 'archer', title: "Archer's Test", count: 'arrowHits', need: 5, what: 'arrow hits',
-      ask: 'When I was young, I was the best archer in Quinn! Prove your aim: hit monsters with 5 arrows. You will need a bow from the shop.',
-      rewardText: '25 arrows + 15 coins', reward: () => { inv.arrows += 25; inv.coins += 15; },
-      thanks: 'What aim! You remind me of me. Take my best arrows!' },
-    { id: 'archers', title: 'Sharpshooter', count: 'archers', need: 4, what: 'archers beaten',
-      ask: 'Goblin archers think THEY are good shots. Ha! Show them who the real archer is: defeat 4 goblin archers. They hide in the dungeons.',
-      rewardText: '30 arrows + 20 coins', reward: () => { inv.arrows += 30; inv.coins += 20; },
-      thanks: 'Four archers! Now you are a true sharpshooter.',
-      after: 'Keep practicing that aim, young hero.' } ] },
-  { name: 'Marina the Fisher', look: 'fisher', tx: LAKE_X - R(10), ty: LAKE_Y, quests: [
-    { id: 'pearls', title: 'The Stolen Pearls', hard: true,
-      progress: () => `pearls ${pearls()}/3`, isDone: () => pearls() >= 3,
-      ask: 'Three Goblin Champions stole my magic pearls! They are big, fast and tough, and they never fight alone. All three are camping together in the middle of the map, just northeast of the village. You will have to fight them all at once! Bring back all 3 pearls and I will give you my Water Tunic. It lets you DIVE deep underwater!',
-      waiting: 'The Goblin Champions are camping together in the middle of the map, just northeast of the village. Be careful, they are tough!',
-      rewardText: 'the Water Tunic (lets you dive underwater!)', reward: () => { inv.tunic = true; },
-      thanks: 'My pearls! You are braver than any fisher I know. Here is my Water Tunic. Now you can dive down to the temple in the ocean, and to other secret places too!',
+      ask: TR('My kitty Whiskers ran away! I last saw her near the path going north, to the Forest Temple. Can you bring her home?'),
+      waiting: TR('Did you find Whiskers yet? She likes the path going north.'),
+      rewardText: TR('+1 max heart (my lucky charm!)'), reward: () => { hero.maxHearts++; hero.hearts = hero.maxHearts; },
+      thanks: TR('WHISKERS! You found her! Take my lucky heart charm. It makes you tougher!') },
+    { id: 'drawing', title: TR("Pip's Drawing"), deliver: TR('Old Bram'),
+      ask: TR('I drew a picture of Old Bram with a GIANT bow! Can you bring it to him? He lives west of the big crossroads.'),
+      deliverText: TR('A drawing from little Pip? It\'s me, with a GIANT bow! I\'ll hang it right on my wall. Tell Pip thank you!'),
+      rewardText: TR('15 coins'), reward: () => { inv.coins += 15; },
+      thanks: TR('He liked it? YAY! Here, you can have my piggy bank coins.'),
+      after: TR('Whiskers says meow. That means thank you.') } ] },
+  { name: TR('Old Bram'), look: 'old', tx: MID - R(5), ty: MID - R(4), quests: [
+    { id: 'archer', title: TR("Archer's Test"), count: 'arrowHits', need: 5, what: TR('arrow hits'),
+      ask: TR('When I was young, I was the best archer in Quinn! Prove your aim: hit monsters with 5 arrows. You will need a bow from the shop.'),
+      rewardText: TR('25 arrows + 15 coins'), reward: () => { inv.arrows += 25; inv.coins += 15; },
+      thanks: TR('What aim! You remind me of me. Take my best arrows!') },
+    { id: 'archers', title: TR('Sharpshooter'), count: 'archers', need: 4, what: TR('archers beaten'),
+      ask: TR('Goblin archers think THEY are good shots. Ha! Show them who the real archer is: defeat 4 goblin archers. They hide in the dungeons.'),
+      rewardText: TR('30 arrows + 20 coins'), reward: () => { inv.arrows += 30; inv.coins += 20; },
+      thanks: TR('Four archers! Now you are a true sharpshooter.'),
+      after: TR('Keep practicing that aim, young hero.') } ] },
+  { name: TR('Marina the Fisher'), look: 'fisher', tx: LAKE_X - R(10), ty: LAKE_Y, quests: [
+    { id: 'pearls', title: TR('The Stolen Pearls'), hard: true,
+      progress: () => TR`pearls ${pearls()}/3`, isDone: () => pearls() >= 3,
+      ask: TR('Three Goblin Champions stole my magic pearls! They are big, fast and tough, and they never fight alone. All three are camping together in the middle of the map, just northeast of the village. You will have to fight them all at once! Bring back all 3 pearls and I will give you my Water Tunic. It lets you DIVE deep underwater!'),
+      waiting: TR('The Goblin Champions are camping together in the middle of the map, just northeast of the village. Be careful, they are tough!'),
+      rewardText: TR('the Water Tunic (lets you dive underwater!)'), reward: () => { inv.tunic = true; },
+      thanks: TR('My pearls! You are braver than any fisher I know. Here is my Water Tunic. Now you can dive down to the temple in the ocean, and to other secret places too!'),
       onAccept: () => spawnChampions() },
-    { id: 'shark', title: 'Shark Attack!', check: () => cleared[3], what: 'beat the Ocean Temple',
-      ask: 'A Shark Goblin lives in the Ocean Temple, and he scares away all my fish! Beat the temple for me?',
-      rewardText: '30 coins + 2 potions', reward: () => { inv.coins += 30; inv.potions += 2; },
-      thanks: 'The fish are back! Thank you, hero. Here is my lucky catch money.',
-      after: 'Swim safe, hero! The fish say hi.' } ] },
-  { name: 'Bo the Blacksmith', look: 'smith', tx: MID + R(9), ty: MID - R(1), quests: [
-    { id: 'rocks', title: 'Rock Breaker', count: 'rocks', need: 5, what: 'rocks blown up',
-      ask: 'I need stone for my forge! Blow up 5 of those gray rocks out in the world with bombs.',
-      rewardText: '3 bombs + 10 coins', reward: () => { inv.bombs += 3; inv.coins += 10; },
-      thanks: 'KABOOM! Great stone. Here, have some of my extra-strong bombs.' },
-    { id: 'hammer', title: 'Lost Hammer', item: 'hammer', what: 'hammer found', items: [[MID - R(6), S(5)]],
-      ask: 'I dropped my favorite hammer when goblins chased me near the Forest Temple, way up north. Can you find it?',
-      rewardText: '30 coins', reward: () => { inv.coins += 30; },
-      thanks: 'My hammer! Now I can get back to work. Take these coins, friend.',
-      after: 'Clang, clang, clang! Thanks for finding my hammer.' } ] },
-  { name: 'Chef Rosa', look: 'chef', tx: MID + R(1), ty: MID + R(8), quests: [
-    { id: 'apples', title: 'Apple Pie', item: 'apple', what: 'apples',
+    { id: 'shark', title: TR('Shark Attack!'), check: () => cleared[3], what: TR('beat the Ocean Temple'),
+      ask: TR('A Shark Goblin lives in the Ocean Temple, and he scares away all my fish! Beat the temple for me?'),
+      rewardText: TR('30 coins + 2 potions'), reward: () => { inv.coins += 30; inv.potions += 2; },
+      thanks: TR('The fish are back! Thank you, hero. Here is my lucky catch money.'),
+      after: TR('Swim safe, hero! The fish say hi.') } ] },
+  { name: TR('Bo the Blacksmith'), look: 'smith', tx: MID + R(9), ty: MID - R(1), quests: [
+    { id: 'rocks', title: TR('Rock Breaker'), count: 'rocks', need: 5, what: TR('rocks blown up'),
+      ask: TR('I need stone for my forge! Blow up 5 of those gray rocks out in the world with bombs.'),
+      rewardText: TR('3 bombs + 10 coins'), reward: () => { inv.bombs += 3; inv.coins += 10; },
+      thanks: TR('KABOOM! Great stone. Here, have some of my extra-strong bombs.') },
+    { id: 'hammer', title: TR('Lost Hammer'), item: 'hammer', what: TR('hammer found'), items: [[MID - R(6), S(5)]],
+      ask: TR('I dropped my favorite hammer when goblins chased me near the Forest Temple, way up north. Can you find it?'),
+      rewardText: TR('30 coins'), reward: () => { inv.coins += 30; },
+      thanks: TR('My hammer! Now I can get back to work. Take these coins, friend.'),
+      after: TR('Clang, clang, clang! Thanks for finding my hammer.') } ] },
+  { name: TR('Chef Rosa'), look: 'chef', tx: MID + R(1), ty: MID + R(8), quests: [
+    { id: 'apples', title: TR('Apple Pie'), item: 'apple', what: 'apples',
       items: [[MID + R(6), MID - R(10)], [MID + R(11), MID - R(14)], [MID + R(15), MID - R(8)], [MID + R(9), MID - R(17)], [MID + R(18), MID - R(13)]],
-      ask: 'I am baking the biggest apple pie in the world! Can you find 5 apples? They fell off trees to the northeast.',
-      rewardText: '3 potions', reward: () => { inv.potions += 3; },
-      thanks: 'Perfect apples! Here, my pie potions heal 3 hearts each.' },
-    { id: 'spicy', title: 'Too Spicy!', count: 'fireKills', need: 6, what: 'monsters beaten with fire',
-      ask: 'I need the spiciest fire in the land for my chili! Defeat 6 monsters with fire. The Fire Sword should do it!',
-      rewardText: '30 coins', reward: () => { inv.coins += 30; },
-      thanks: 'HOT HOT HOT! That is the perfect chili fire. Here you go!',
-      after: 'Come back anytime for pie, hero!' } ] },
-  { name: 'Guard Gus', look: 'guard', tx: MID - R(1), ty: S(9), quests: [
-    { id: 'fort', title: 'Temple Patrol', check: () => cleared[0], what: 'beat the Forest Temple',
-      ask: 'Halt! The Forest Temple just up the path is full of goblins, and the Grass Sword is hidden inside. My job is to guard it, but... I am scared. Can you beat it for me?',
-      rewardText: '15 coins + 2 potions', reward: () => { inv.coins += 15; inv.potions += 2; },
-      thanks: 'You did it! Do not tell anyone I was scared, OK? Here, take these.' },
-    { id: 'bosses', title: 'Boss Hunter', count: 'bosses', need: 3, what: 'bosses beaten',
-      ask: 'The captain says we need a Boss Hunter. Defeat 3 dungeon bosses and you get the job! Nightmare bosses from the Nightmare Shrine count too!',
-      rewardText: '40 coins', reward: () => { inv.coins += 40; },
-      thanks: 'THREE bosses?! You are the best Boss Hunter ever. Here is your pay!',
-      after: 'All quiet on the path. Thanks to you!' } ] },
-  { name: 'Miner Mo', look: 'miner', tx: MID + R(19), ty: MID - R(1), quests: [
-    { id: 'cave', title: 'Mine Explorer', check: () => cleared[1], what: 'beat the Iron Mine',
-      ask: 'Goblins took over my Iron Mine, right behind me! My best pickaxe is still inside. Can you beat the whole mine?',
-      rewardText: '20 coins + 3 bombs', reward: () => { inv.coins += 20; inv.bombs += 3; },
-      thanks: 'You beat the whole mine?! Wow. Here are some of my mining bombs.' },
-    { id: 'boom', title: 'Kaboom!', count: 'bombKills', need: 6, what: 'monsters beaten with bombs',
-      ask: 'Bombs are not just for rocks! Defeat 6 monsters with bombs and I will give you a whole bag of them.',
-      rewardText: '6 bombs', reward: () => { inv.bombs += 6; },
-      thanks: 'Ha ha! You are a real bomb expert now.',
-      after: 'Dig, dig, dig! Happy exploring!' } ] },
-  { name: 'Wizard Zed', look: 'wizard', tx: S(7), ty: MID - R(1), quests: [
-    { id: 'bubbles', title: 'Bubble Magic', count: 'bubbles', need: 8, what: 'monsters trapped',
-      ask: 'I study bubble magic! The Tidal Sword can trap monsters in bubbles. Trap 8 monsters for my magic book.',
-      rewardText: '30 coins', reward: () => { inv.coins += 30; },
-      thanks: 'Fascinating bubbles! My book is almost done. Take these coins.' },
-    { id: 'beams', title: 'Light of Legends', count: 'beamKills', need: 8, what: 'monsters beaten with beams',
-      ask: 'The Legendary Blade shoots beams of pure light! Defeat 8 monsters with its beams so I can write the final page of my book.',
-      rewardText: '3 potions + 30 coins', reward: () => { inv.potions += 3; inv.coins += 30; },
-      thanks: 'My book is DONE! I will call it "The Hero of Quinn". Thank you!',
-      after: 'Magic is everywhere, if you look closely.' } ] },
-  { name: 'Lulu the Merchant', look: 'merchant', tx: MID - R(19), ty: MID + R(1), quests: [
-    { id: 'bought', title: 'Big Spender', count: 'bought', need: 5, what: 'things bought',
-      ask: 'The shopkeeper is my sister! Buy 5 things at the shop to help her out, and I will give you a little bonus.',
-      rewardText: '25 coins', reward: () => { inv.coins += 25; },
-      thanks: 'My sister is so happy! Here is your bonus, valued customer.' },
-    { id: 'coins', title: 'Coin Collector', count: 'coins', need: 150, what: 'coins picked up',
-      ask: 'I collect coins! Pick up 150 coins on your adventure, and I will trade you my most special treasure.',
-      rewardText: '+1 max heart (a golden heart!)', reward: () => { hero.maxHearts++; hero.hearts = hero.maxHearts; },
-      thanks: 'You found SO many coins! Here is my treasure: a golden heart that makes you stronger.',
-      after: 'Shiny coins make me happy!' } ] },
+      ask: TR('I am baking the biggest apple pie in the world! Can you find 5 apples? They fell off trees to the northeast.'),
+      rewardText: TR('3 potions'), reward: () => { inv.potions += 3; },
+      thanks: TR('Perfect apples! Here, my pie potions heal 3 hearts each.') },
+    { id: 'spicy', title: TR('Too Spicy!'), count: 'fireKills', need: 6, what: TR('monsters beaten with fire'),
+      ask: TR('I need the spiciest fire in the land for my chili! Defeat 6 monsters with fire. The Fire Sword should do it!'),
+      rewardText: TR('30 coins'), reward: () => { inv.coins += 30; },
+      thanks: TR('HOT HOT HOT! That is the perfect chili fire. Here you go!'),
+      after: TR('Come back anytime for pie, hero!') } ] },
+  { name: TR('Guard Gus'), look: 'guard', tx: MID - R(1), ty: S(9), quests: [
+    { id: 'fort', title: TR('Temple Patrol'), check: () => cleared[0], what: TR('beat the Forest Temple'),
+      ask: TR('Halt! The Forest Temple just up the path is full of goblins, and the Grass Sword is hidden inside. My job is to guard it, but... I am scared. Can you beat it for me?'),
+      rewardText: TR('15 coins + 2 potions'), reward: () => { inv.coins += 15; inv.potions += 2; },
+      thanks: TR('You did it! Do not tell anyone I was scared, OK? Here, take these.') },
+    { id: 'bosses', title: TR('Boss Hunter'), count: 'bosses', need: 3, what: TR('bosses beaten'),
+      ask: TR('The captain says we need a Boss Hunter. Defeat 3 dungeon bosses and you get the job! Nightmare bosses from the Nightmare Shrine count too!'),
+      rewardText: TR('40 coins'), reward: () => { inv.coins += 40; },
+      thanks: TR('THREE bosses?! You are the best Boss Hunter ever. Here is your pay!'),
+      after: TR('All quiet on the path. Thanks to you!') } ] },
+  { name: TR('Miner Mo'), look: 'miner', tx: MID + R(19), ty: MID - R(1), quests: [
+    { id: 'cave', title: TR('Mine Explorer'), check: () => cleared[1], what: TR('beat the Iron Mine'),
+      ask: TR('Goblins took over my Iron Mine, right behind me! My best pickaxe is still inside. Can you beat the whole mine?'),
+      rewardText: TR('20 coins + 3 bombs'), reward: () => { inv.coins += 20; inv.bombs += 3; },
+      thanks: TR('You beat the whole mine?! Wow. Here are some of my mining bombs.') },
+    { id: 'boom', title: TR('Kaboom!'), count: 'bombKills', need: 6, what: TR('monsters beaten with bombs'),
+      ask: TR('Bombs are not just for rocks! Defeat 6 monsters with bombs and I will give you a whole bag of them.'),
+      rewardText: TR('6 bombs'), reward: () => { inv.bombs += 6; },
+      thanks: TR('Ha ha! You are a real bomb expert now.'),
+      after: TR('Dig, dig, dig! Happy exploring!') } ] },
+  { name: TR('Wizard Zed'), look: 'wizard', tx: S(7), ty: MID - R(1), quests: [
+    { id: 'bubbles', title: TR('Bubble Magic'), count: 'bubbles', need: 8, what: TR('monsters trapped'),
+      ask: TR('I study bubble magic! The Tidal Sword can trap monsters in bubbles. Trap 8 monsters for my magic book.'),
+      rewardText: TR('30 coins'), reward: () => { inv.coins += 30; },
+      thanks: TR('Fascinating bubbles! My book is almost done. Take these coins.') },
+    { id: 'beams', title: TR('Light of Legends'), count: 'beamKills', need: 8, what: TR('monsters beaten with beams'),
+      ask: TR('The Legendary Blade shoots beams of pure light! Defeat 8 monsters with its beams so I can write the final page of my book.'),
+      rewardText: TR('3 potions + 30 coins'), reward: () => { inv.potions += 3; inv.coins += 30; },
+      thanks: TR('My book is DONE! I will call it "The Hero of Quinn". Thank you!'),
+      after: TR('Magic is everywhere, if you look closely.') } ] },
+  { name: TR('Lulu the Merchant'), look: 'merchant', tx: MID - R(19), ty: MID + R(1), quests: [
+    { id: 'bought', title: TR('Big Spender'), count: 'bought', need: 5, what: TR('things bought'),
+      ask: TR('The shopkeeper is my sister! Buy 5 things at the shop to help her out, and I will give you a little bonus.'),
+      rewardText: TR('25 coins'), reward: () => { inv.coins += 25; },
+      thanks: TR('My sister is so happy! Here is your bonus, valued customer.') },
+    { id: 'coins', title: TR('Coin Collector'), count: 'coins', need: 150, what: TR('coins picked up'),
+      ask: TR('I collect coins! Pick up 150 coins on your adventure, and I will trade you my most special treasure.'),
+      rewardText: TR('+1 max heart (a golden heart!)'), reward: () => { hero.maxHearts++; hero.hearts = hero.maxHearts; },
+      thanks: TR('You found SO many coins! Here is my treasure: a golden heart that makes you stronger.'),
+      after: TR('Shiny coins make me happy!') } ] },
 ];
 // Fill in how each kind of quest checks its progress
 for (const v of VILLAGERS) {
@@ -5550,7 +6083,7 @@ for (const v of VILLAGERS) {
         ? '🔥 ' + baseAsk.replace(new RegExp('\\b' + baseNeed + '\\b'), baseNeed * 2) : baseAsk });
     } else if (q.items) {
       Object.defineProperty(q, 'ask', { get: () => difficulty === 'extra'
-        ? '🔥 ' + baseAsk + ' Watch out: in Extra Hard mode, goblin warriors guard every one!' : baseAsk });
+        ? '🔥 ' + baseAsk + TR(' Watch out: in Extra Hard mode, goblin warriors guard every one!') : baseAsk });
     }
     if (q.count) {
       q.got = () => Math.min(q.need, stats[q.count] - (questBase[q.id] || 0));
@@ -5563,7 +6096,7 @@ for (const v of VILLAGERS) {
     }
     if (q.check) { q.progress = () => q.what; q.isDone = q.check; }
     if (q.deliver) {
-      q.progress = () => questData.delivered[q.id] ? 'go back to ' + v.name : 'bring it to ' + q.deliver;
+      q.progress = () => questData.delivered[q.id] ? TR('go back to ') + v.name : TR('bring it to ') + q.deliver;
       q.isDone = () => !!questData.delivered[q.id];
     }
   }
@@ -5798,9 +6331,9 @@ function enterArea(a, x, y) {
   hero.x = x; hero.y = y;
   lastSquare = Math.floor(x / TILE) + ',' + Math.floor(y / TILE);
   joy.active = false;
-  if (a.shrine) toast(`🌙 ${a.name}! It's tougher than before. Good luck!`);
-  else if (a.secret !== undefined) toast(`You dove down to a secret place: the ${a.name}!`);
-  else if (a !== overworld) toast(a.room === a.roomCount - 1 ? `${a.name}: BOSS ROOM!` : `${a.name}: room ${a.room + 1} of ${a.roomCount}`);
+  if (a.shrine) toast(TR`🌙 ${a.name}! It's tougher than before. Good luck!`);
+  else if (a.secret !== undefined) toast(TR`You dove down to a secret place: the ${a.name}!`);
+  else if (a !== overworld) toast(a.room === a.roomCount - 1 ? TR`${a.name}: BOSS ROOM!` : TR`${a.name}: room ${a.room + 1} of ${a.roomCount}`);
   updateHUD();
 }
 
@@ -5809,15 +6342,15 @@ function enterBuilding(b) {
   if (b.kind === 'shrine') return openShrine();
   const i = b.dungeon;
   if (b.kind === 'temple' && !inv.tunic)
-    return toast('The temple door is deep underwater! You need the Water Tunic to dive down.');
+    return toast(TR('The temple door is deep underwater! You need the Water Tunic to dive down.'));
   // Dungeons go in order! Each door stays locked until you beat the one before it.
   if (dungeonLocked(i)) {
-    return toast(`This door is locked tight! Beat the ${DUNGEONS[dungeonNeeds(i)].name} first.`);
+    return toast(TR`This door is locked tight! Beat the ${DUNGEONS[dungeonNeeds(i)].name} first.`);
   }
   if (b.kind === 'lair' && lairSealed()) {
-    const need = [inv.bestSword < LAST_SWORD ? 'the Legendary Blade' : '', inv.shield < BEST_SHIELD ? 'the Legendary Shield' : ''].filter(n => n).join(' and ');
-    if (need) return toast(`Goblin magic seals this door! You need ${need} to break it.`);
-    return toast(`🔥 EXTRA HARD: you must 100% the game to break this seal! Still left: ${extraMissing().join(', ')}.`);
+    const need = [inv.bestSword < LAST_SWORD ? TR('the Legendary Blade') : '', inv.shield < BEST_SHIELD ? TR('the Legendary Shield') : ''].filter(n => n).join(TR(' and '));
+    if (need) return toast(TR`Goblin magic seals this door! You need ${need} to break it.`);
+    return toast(TR`🔥 EXTRA HARD: you must 100% the game to break this seal! Still left: ${extraMissing().join(', ')}.`);
   }
   if (!dungeonAreas[i]) dungeonAreas[i] = buildDungeon(i);
   const firstRoom = dungeonAreas[i][0];
@@ -5865,8 +6398,8 @@ function openShrine() {
   $('shrineList').innerHTML = SHRINE_BOSSES.map(i => {
     const d = DUNGEONS[i], M = MONSTERS[d.boss];
     return cleared[i]
-      ? `<button class="buy" data-i="${i}"><span><b>${M.boss}</b><br><small>from the ${d.name}</small></span><b>FIGHT</b></button>`
-      : `<button class="buy" disabled><span><b>🔒 ???</b><br><small>beat the ${d.name} to unlock</small></span></button>`;
+      ? TR`<button class="buy" data-i="${i}"><span><b>${M.boss}</b><br><small>from the ${d.name}</small></span><b>FIGHT</b></button>`
+      : TR`<button class="buy" disabled><span><b>🔒 ???</b><br><small>beat the ${d.name} to unlock</small></span></button>`;
   }).join('');
   $('shrine').hidden = false;
 }
@@ -5879,7 +6412,7 @@ document.getElementById('shrineList').addEventListener('click', (e) => {
 document.getElementById('shrineClose').addEventListener('click', () => { $('shrine').hidden = true; paused = false; });
 function fightNightmare(i) {
   const d = DUNGEONS[i], M = MONSTERS[d.boss];
-  const a = { name: 'Nightmare ' + M.boss, shrine: true, index: i, tiles: [], goblins: [], coins: [], w: ARENA[0].length, h: ARENA.length,
+  const a = { name: TR('Nightmare ') + M.boss, shrine: true, index: i, tiles: [], goblins: [], coins: [], w: ARENA[0].length, h: ARENA.length,
               dark: false, bubbles: !!d.bubbles, floor: ['#3a2f4a', '#342a43'], wall: ['#1e1828', '#16111e'] };
   ARENA.forEach((row, y) => {
     a.tiles.push([...row].map((ch, x) => {
@@ -5911,33 +6444,33 @@ function leaveDungeon() {
 const $ = (id) => document.getElementById(id);
 
 function goalText() {
-  if (area.shrine) return area.bossDown ? 'Nightmare beaten! Step into the portal to go outside' : `🌙 Defeat the ${area.name}!`;
-  if (area.secret !== undefined) return secretsFound[area.secret] ? 'Treasure found! Swim to the EXIT to go back up' : 'Secret area! Find the treasure chest';
+  if (area.shrine) return area.bossDown ? TR('Nightmare beaten! Step into the portal to go outside') : TR`🌙 Defeat the ${area.name}!`;
+  if (area.secret !== undefined) return secretsFound[area.secret] ? TR('Treasure found! Swim to the EXIT to go back up') : TR('Secret area! Find the treasure chest');
   if (area !== overworld) {
     const lastRoom = area.room === area.roomCount - 1;
-    if (cleared[area.index]) return lastRoom && area.chestOpen ? 'Dungeon beaten! Step into the magic portal to go outside' : 'Dungeon beaten! Head back to the stairs, or use the portal in the boss room';
-    if (!lastRoom) return `${area.name}, room ${area.room + 1} of ${area.roomCount}: find the door onward`;
-    if (area.index === LAIR) return 'Defeat the Goblin King!';
-    return bossAlive() ? `${area.name}: defeat the boss!` : 'Boss defeated! Open the treasure chest';
+    if (cleared[area.index]) return lastRoom && area.chestOpen ? TR('Dungeon beaten! Step into the magic portal to go outside') : TR('Dungeon beaten! Head back to the stairs, or use the portal in the boss room');
+    if (!lastRoom) return TR`${area.name}, room ${area.room + 1} of ${area.roomCount}: find the door onward`;
+    if (area.index === LAIR) return TR('Defeat the Goblin King!');
+    return bossAlive() ? TR`${area.name}: defeat the boss!` : TR('Boss defeated! Open the treasure chest');
   }
-  if (!cleared[0]) return 'Goal: the Forest Temple, deep in the forest up north';
-  if (!cleared[1]) return 'Goal: the Iron Mine, in the rocky lands at the east end of the path';
+  if (!cleared[0]) return TR('Goal: the Forest Temple, deep in the forest up north');
+  if (!cleared[1]) return TR('Goal: the Iron Mine, in the rocky lands at the east end of the path');
   if (!cleared[2]) return overworld.tiles[CAVE.doorY][CAVE.doorX] === CRACKED
-    ? 'Goal: the Fire Temple, west. Rocks block the door, so bring a bomb!' : 'Goal: the Fire Temple, in the volcano lands to the west';
+    ? TR('Goal: the Fire Temple, west. Rocks block the door, so bring a bomb!') : TR('Goal: the Fire Temple, in the volcano lands to the west');
   if (!cleared[3]) {
-    if (inv.tunic) return 'Goal: dive down to the Ocean Temple, out in the southeast ocean';
-    if (questState.pearls === 'active') return pearls() >= 3 ? 'Goal: bring the 3 pearls back to Marina'
-                                                             : 'Goal: beat the 3 Goblin Champions for Marina';
-    return 'Goal: talk to Marina the Fisher on the beach (southeast)';
+    if (inv.tunic) return TR('Goal: dive down to the Ocean Temple, out in the southeast ocean');
+    if (questState.pearls === 'active') return pearls() >= 3 ? TR('Goal: bring the 3 pearls back to Marina')
+                                                             : TR('Goal: beat the 3 Goblin Champions for Marina');
+    return TR('Goal: talk to Marina the Fisher on the beach (southeast)');
   }
-  if (!cleared[4]) return 'Goal: the Dark Castle, in the gloomy southwest. Take the side path off the west road!';
+  if (!cleared[4]) return TR('Goal: the Dark Castle, in the gloomy southwest. Take the side path off the west road!');
   // The King's door needs the Legendary Shield too!
-  if (!cleared[7] && inv.shield < 1) return 'Goal: the Swamp Ruins in the swampy northwest. You need all 3 shields to face the King!';
-  if (!cleared[6] && inv.shield < 2) return frozenShut() ? 'Goal: melt the ice on the Frost Cavern (snowy northeast) with a fire arrow!'
-                                                         : 'Goal: the Frost Cavern, in the snowy northeast';
-  if (inv.shield < BEST_SHIELD) return 'Goal: the Sand Pyramid, in the desert down south. The last shield is inside!';
-  if (extraMissing().length) return `🔥 Extra Hard 100%! Still left: ${extraMissing().join(', ')}`;
-  return "Goal: the Goblin King's Lair, at the south end";
+  if (!cleared[7] && inv.shield < 1) return TR('Goal: the Swamp Ruins in the swampy northwest. You need all 3 shields to face the King!');
+  if (!cleared[6] && inv.shield < 2) return frozenShut() ? TR('Goal: melt the ice on the Frost Cavern (snowy northeast) with a fire arrow!')
+                                                         : TR('Goal: the Frost Cavern, in the snowy northeast');
+  if (inv.shield < BEST_SHIELD) return TR('Goal: the Sand Pyramid, in the desert down south. The last shield is inside!');
+  if (extraMissing().length) return TR`🔥 Extra Hard 100%! Still left: ${extraMissing().join(', ')}`;
+  return TR("Goal: the Goblin King's Lair, at the south end");
 }
 
 function updateHUD() {
@@ -5948,18 +6481,18 @@ function updateHUD() {
   }
   $('hearts').innerHTML = h;
   $('coinCount').textContent = inv.coins;
-  $('shieldStat').textContent = `${SHIELDS[inv.shield].name}: blocks ${blockPercent(inv.shield)}`;
-  $('diffStat').textContent = `${diff().icon} ${diff().name} mode`;
+  $('shieldStat').textContent = TR`${SHIELDS[inv.shield].name}: blocks ${blockPercent(inv.shield)}`;
+  $('diffStat').textContent = TR`${diff().icon} ${diff().name} mode`;
   $('goal').textContent = goalText();
   const active = ALL_QUESTS.filter(q => questState[q.id] === 'active');
-  const lines = active.slice(0, 4).map(q => `★ ${q.title}: ${q.isDone() ? 'done! Go see ' + q.giver.name : q.progress()}`);
-  if (active.length > 4) lines.push(`...and ${active.length - 4} more`);
-  const dives = inv.tunic ? `Secret dive spots found: ${secretsFound.filter(f => f).length}/${SECRETS.length}<br>` : '';
+  const lines = active.slice(0, 4).map(q => `★ ${q.title}: ${q.isDone() ? TR('done! Go see ') + q.giver.name : q.progress()}`);
+  if (active.length > 4) lines.push(TR`...and ${active.length - 4} more`);
+  const dives = inv.tunic ? TR`Secret dive spots found: ${secretsFound.filter(f => f).length}/${SECRETS.length}<br>` : '';
   const templesDone = DUNGEONS.filter((d, i) => i !== LAIR && cleared[i]).length;
-  const hundred = difficulty === 'extra' ? `🔥 100%: temples ${templesDone}/${DUNGEONS.length - 1} · dives ${secretsFound.filter(f => f).length}/${SECRETS.length} · quests ${questsDone()}/${ALL_QUESTS.length}<br>` : '';
-  $('quests').innerHTML = hundred + `Side quests done: ${questsDone()}/${ALL_QUESTS.length}<br>` + dives + lines.join('<br>');
+  const hundred = difficulty === 'extra' ? TR`🔥 100%: temples ${templesDone}/${DUNGEONS.length - 1} · dives ${secretsFound.filter(f => f).length}/${SECRETS.length} · quests ${questsDone()}/${ALL_QUESTS.length}<br>` : '';
+  $('quests').innerHTML = hundred + TR`Side quests done: ${questsDone()}/${ALL_QUESTS.length}<br>` + dives + lines.join('<br>');
   const slots = [
-    { use: 'sword',  icon: 'sword',  key: 'Space', count: '',          locked: false },
+    { use: 'sword',  icon: 'sword',  key: TR('Space'), count: '',          locked: false },
     ...(ownedSwords().length > 1 ? [{ use: 'swapSword', key: 'Q', count: '⇄', locked: false }] : []),
     { use: 'bow',    icon: 'bow',    key: 'F',     count: inv.bow ? (fireMode() ? inv.fireArrows : inv.arrows) : '', locked: !inv.bow, fire: fireMode() },
     ...(inv.fireBow ? [{ use: 'switch', icon: fireMode() ? 'fireArrow' : 'arrow', key: 'R', count: '⇄', locked: false }] : []),
@@ -5967,7 +6500,7 @@ function updateHUD() {
     { use: 'potion', icon: 'potion', key: 'P',     count: inv.potions, locked: inv.potions === 0 },
   ];
   $('bar').innerHTML = slots.map(s =>
-    `<button class="slot${s.locked ? ' locked' : ''}${s.fire ? ' fire' : ''}" data-use="${s.use}" aria-label="${s.use === 'switch' ? 'switch arrows' : s.use === 'swapSword' ? 'switch swords' : s.use}">` +
+    `<button class="slot${s.locked ? ' locked' : ''}${s.fire ? ' fire' : ''}" data-use="${s.use}" aria-label="${s.use === 'switch' ? TR('switch arrows') : s.use === 'swapSword' ? TR('switch swords') : s.use}">` +
     `${s.use === 'sword' ? `<img src="${SWORD_PICS[inv.sword]}" alt="" width="50" height="50">`
       : s.use === 'swapSword' ? `<img src="${SWORD_PICS[ownedSwords()[(ownedSwords().indexOf(inv.sword) + 1) % ownedSwords().length]]}" alt="" width="40" height="40" style="opacity:.8">` : ICONS[s.icon]}` +
     `<span class="k">${s.key}</span><span class="n">${s.count}</span></button>`).join('');
@@ -6013,10 +6546,10 @@ function swingSword() {
 
 const fireMode = () => inv.fireBow && inv.arrowType === 'fire';
 function shootArrow() {
-  if (!inv.bow) return toast('Buy a bow at the shop!');
+  if (!inv.bow) return toast(TR('Buy a bow at the shop!'));
   const fire = fireMode();
-  if (fire && inv.fireArrows === 0) return toast('Out of fire arrows! Buy more at the shop, or tap ⇄ for normal arrows.');
-  if (!fire && inv.arrows === 0) return toast('Out of arrows!');
+  if (fire && inv.fireArrows === 0) return toast(TR('Out of fire arrows! Buy more at the shop, or tap ⇄ for normal arrows.'));
+  if (!fire && inv.arrows === 0) return toast(TR('Out of arrows!'));
   if (fire) inv.fireArrows--; else inv.arrows--;
   arrows.push({ x: hero.x, y: hero.y - 20, vx: hero.aimX * 10, vy: hero.aimY * 10, life: 60, fire });
   updateHUD();
@@ -6025,21 +6558,21 @@ function shootArrow() {
 function switchArrows() {
   if (!inv.fireBow) return;
   inv.arrowType = inv.arrowType === 'fire' ? 'normal' : 'fire';
-  toast(inv.arrowType === 'fire' ? `🔥 Fire arrows! (${inv.fireArrows} left)` : `Normal arrows (${inv.arrows} left)`);
+  toast(inv.arrowType === 'fire' ? TR`🔥 Fire arrows! (${inv.fireArrows} left)` : TR`Normal arrows (${inv.arrows} left)`);
   updateHUD();
 }
 
 function dropBomb() {
-  if (inv.bombs === 0) return toast('No bombs! Buy some at the shop.');
+  if (inv.bombs === 0) return toast(TR('No bombs! Buy some at the shop.'));
   inv.bombs--;
   bombs.push({ x: hero.x, y: hero.y, fuse: 100 });
-  toast('Run!');
+  toast(TR('Run!'));
   updateHUD();
 }
 
 function drinkPotion() {
-  if (inv.potions === 0) return toast('No potions! Buy some at the shop.');
-  if (hero.hearts >= hero.maxHearts) return toast('You already have full hearts!');
+  if (inv.potions === 0) return toast(TR('No potions! Buy some at the shop.'));
+  if (hero.hearts >= hero.maxHearts) return toast(TR('You already have full hearts!'));
   inv.potions--;
   hero.hearts = Math.min(hero.maxHearts, hero.hearts + 3);
   floatText(hero.x, hero.y - 50, '+3 ♥', '#ff6b7a');
@@ -6049,7 +6582,7 @@ function drinkPotion() {
 function hurtGoblin(g, damage, pushX, pushY, weapon) {
   const M = MONSTERS[g.type];
   if (M.crown && !((weapon === 'sword' || weapon === 'beam') && inv.sword === LAST_SWORD)) {   // the King's magic crown!
-    floatText(g.x, g.y - 40 * M.scale, 'No effect!', '#c9a0ff');
+    floatText(g.x, g.y - 40 * M.scale, TR('No effect!'), '#c9a0ff');
     return;
   }
   g.hp -= damage;
@@ -6061,14 +6594,14 @@ function hurtGoblin(g, damage, pushX, pushY, weapon) {
   if (weapon === 'sword' && g.hp > 0) {
     const sw = SWORDS[inv.sword];
     if (sw.vines) {                                                       // tangled in vines!
-      if (!(g.vined > 0)) floatText(g.x, g.y - 55 * M.scale, 'Tangled!', '#8dff7a');
+      if (!(g.vined > 0)) floatText(g.x, g.y - 55 * M.scale, TR('Tangled!'), '#8dff7a');
       g.vined = VINE_SECONDS * 60;
     }
     if (sw.burn) { g.burn = BURN_SECONDS * 60 + 10; g.burnTick = 60; }    // on fire! (60 frames = 1 second)
     if (sw.bubble && !(g.trapCool > 0) && !(g.trapped > 0)) {             // stuck in a bubble!
       g.trapped = BUBBLE_SECONDS * 60;                                   // 60 frames = 1 second
       stats.bubbles++; updateHUD();
-      floatText(g.x, g.y - 55 * M.scale, 'Trapped!', '#9fe0ff');
+      floatText(g.x, g.y - 55 * M.scale, TR('Trapped!'), '#9fe0ff');
     }
   }
   floatText(g.x, g.y - 40 * M.scale, '-' + damage, '#ffffff');
@@ -6091,28 +6624,28 @@ function hurtGoblin(g, damage, pushX, pushY, weapon) {
     const was = extraUnlocked(), mode = modeUsed || difficulty;
     beatenModes[mode] = true;
     try { localStorage.setItem(BEATEN_KEY, JSON.stringify(beatenModes)); } catch (e) {}
-    winModeText = `You beat the game on ${DIFFICULTIES[mode].icon} ${DIFFICULTIES[mode].name} mode!` +
-      (!was && extraUnlocked() ? ' You beat Easy, Normal AND Hard... 🔥 EXTRA HARD MODE IS UNLOCKED! Pick it on the title screen.'
-       : extraUnlocked() ? (mode === 'extra' ? ' You beat EXTRA HARD! You are the greatest hero in all of Quinn!' : '')
-       : ' Still to beat: ' + ['easy', 'normal', 'hard'].filter(m => !beatenModes[m]).map(m => DIFFICULTIES[m].name).join(', ') + '. Beat them all to unlock EXTRA HARD mode!');
+    winModeText = TR`You beat the game on ${DIFFICULTIES[mode].icon} ${DIFFICULTIES[mode].name} mode!` +
+      (!was && extraUnlocked() ? TR(' You beat Easy, Normal AND Hard... 🔥 EXTRA HARD MODE IS UNLOCKED! Pick it on the title screen.')
+       : extraUnlocked() ? (mode === 'extra' ? TR(' You beat EXTRA HARD! You are the greatest hero in all of Quinn!') : '')
+       : TR(' Still to beat: ') + ['easy', 'normal', 'hard'].filter(m => !beatenModes[m]).map(m => DIFFICULTIES[m].name).join(', ') + TR('. Beat them all to unlock EXTRA HARD mode!'));
     setTimeout(playEnding, 1200);
   } else if (M.boss) {
     let bonus = '';
     if (!bossHearts[area.index]) {                     // every boss gives you an extra heart!
       bossHearts[area.index] = true;
       hero.maxHearts++; hero.hearts = hero.maxHearts;
-      floatText(hero.x, hero.y - 75, '+1 MAX ♥', '#ff4d5e');
-      bonus = ' +1 heart!';
+      floatText(hero.x, hero.y - 75, TR('+1 MAX ♥'), '#ff4d5e');
+      bonus = TR(' +1 heart!');
     }
-    if (area.chestX !== undefined && !area.chestOpen) toast(`You beat the ${M.boss}!${bonus} The chest is unlocked!`);
+    if (area.chestX !== undefined && !area.chestOpen) toast(TR`You beat the ${M.boss}!${bonus} The chest is unlocked!`);
     if (area.shrine) {                                 // a nightmare boss beaten!
       area.bossDown = true; inv.coins += NIGHTMARE_COINS;
-      floatText(hero.x, hero.y - 95, `+${NIGHTMARE_COINS} coins`, '#ffe14d');
-      toast(`You beat the Nightmare ${M.boss}! +${NIGHTMARE_COINS} coins! Step into the portal to go back outside.`);
+      floatText(hero.x, hero.y - 95, TR`+${NIGHTMARE_COINS} coins`, '#ffe14d');
+      toast(TR`You beat the Nightmare ${M.boss}! +${NIGHTMARE_COINS} coins! Step into the portal to go back outside.`);
     }
   } else if (M.champion) {
     if (!questData.beaten.includes(g.spot)) questData.beaten.push(g.spot);
-    toast(pearls() >= 3 ? 'You got all 3 pearls! Take them back to Marina!' : `You got a pearl! (${pearls()} of 3)`);
+    toast(pearls() >= 3 ? TR('You got all 3 pearls! Take them back to Marina!') : TR`You got a pearl! (${pearls()} of 3)`);
   }
   updateHUD();
 }
@@ -6121,7 +6654,7 @@ function setDifficulty(d) {
   if (!DIFFICULTIES[d]) return;
   if (d === 'extra' && !extraUnlocked()) {
     const mark = m => (beatenModes[m] ? '✓ ' : '✗ ') + DIFFICULTIES[m].name;
-    if ($('diffAbout')) $('diffAbout').textContent = `🔒 Beat the Goblin King on Easy, Normal AND Hard to unlock Extra Hard! (${['easy', 'normal', 'hard'].map(mark).join(', ')})`;
+    if ($('diffAbout')) $('diffAbout').textContent = TR`🔒 Beat the Goblin King on Easy, Normal AND Hard to unlock Extra Hard! (${['easy', 'normal', 'hard'].map(mark).join(', ')})`;
     return;
   }
   difficulty = d;
@@ -6144,7 +6677,7 @@ function setDifficulty(d) {
     const m = DIFFICULTIES[b.dataset.d];
     const icon = b.dataset.d === 'extra' && !extraUnlocked() ? '🔒' : m.icon;
     b.innerHTML = `${icon} ${m.name}${beatenModes[b.dataset.d] ? ' <span class="beat">✓</span>' : ''}`;
-    b.title = beatenModes[b.dataset.d] ? `You beat ${m.name} mode!` : '';
+    b.title = beatenModes[b.dataset.d] ? TR`You beat ${m.name} mode!` : '';
   }
   if ($('diffAbout')) $('diffAbout').textContent = diff().about;
   updateHUD();
@@ -6156,24 +6689,24 @@ function hurtHero(fromX, fromY, canBlock, damage = 1, byBomb = false) {
   moveWithWalls(hero, dx / dist * 20, dy / dist * 20);
   moveWithWalls(hero, dx / dist * 20, dy / dist * 20);
   if (canBlock && Math.random() < SHIELDS[inv.shield].block) {
-    floatText(hero.x, hero.y - 55, 'BLOCK!', '#9fd3ff');
+    floatText(hero.x, hero.y - 55, TR('BLOCK!'), '#9fd3ff');
     return;
   }
   if (damage <= 0) {                                 // the shield took the whole blast!
-    floatText(hero.x, hero.y - 55, 'SHIELDED!', '#ffe14d');
-    if (byBomb) toast(`Your ${SHIELDS[inv.shield].name} blocked the whole blast!`);
+    floatText(hero.x, hero.y - 55, TR('SHIELDED!'), '#ffe14d');
+    if (byBomb) toast(TR`Your ${SHIELDS[inv.shield].name} blocked the whole blast!`);
     return;
   }
   hero.hearts = Math.max(0, hero.hearts - damage);
   floatText(hero.x, hero.y - 55, `-${damage} ♥`, '#ff4d5e');
-  if (byBomb) toast(damage > 1 ? `OUCH! Your own bomb! A better shield would protect you more.` : 'Ouch! Your shield blocked most of the blast.');
+  if (byBomb) toast(damage > 1 ? TR`OUCH! Your own bomb! A better shield would protect you more.` : TR('Ouch! Your shield blocked most of the blast.'));
   updateHUD();
   if (hero.hearts <= 0) {
     paused = true;
-    const why = byBomb ? 'Your own bomb got you!' : 'The monsters got you.';
+    const why = byBomb ? TR('Your own bomb got you!') : TR('The monsters got you.');
     $('deadText').textContent = area === overworld || area.secret !== undefined || cleared[area.index]
-      ? `${why} You dropped half your coins.`
-      : `${why} You dropped half your coins, and the ${area.name} has reset!`;
+      ? TR`${why} You dropped half your coins.`
+      : TR`${why} You dropped half your coins, and the ${area.name} has reset!`;
     $('dead').hidden = false; $('retry').focus();
   }
 }
@@ -6200,7 +6733,7 @@ function explode(b) {
       if (t === ROCK) { setTile(tx, ty, GRASS); stats.rocks++; updateHUD(); }
       if (t === CRACKED) {
         setTile(tx, ty, area === overworld ? PATH : FLOOR);
-        toast(area === overworld ? 'You blasted open the FIRE TEMPLE!' : 'You found a secret room!');
+        toast(area === overworld ? TR('You blasted open the FIRE TEMPLE!') : TR('You found a secret room!'));
       }
     }
 }
@@ -6215,16 +6748,16 @@ function openChest() {
   area.chestOpen = true; portalHint = true;
   const d = DUNGEONS[area.index];
   cleared[area.index] = true;
-  setTimeout(() => addSaveSlot('Beat the ' + d.name), 50);   // keep a save of this big moment
+  setTimeout(() => addSaveSlot(TR('Beat the ') + d.name), 50);   // keep a save of this big moment
   if (d.shieldReward) {                               // a shield dungeon!
     const old = inv.shield;
     inv.shield = Math.max(inv.shield, d.shieldReward);
     const next = DUNGEONS.find(n => n.needs === area.index);
-    let extra = next ? ` Beating this dungeon opened the ${next.name}, ${next.where}!` : ' This is the best shield in the land!';
+    let extra = next ? TR` Beating this dungeon opened the ${next.name}, ${next.where}!` : TR(' This is the best shield in the land!');
     if (d.fireArrows) {
       inv.bow = true; inv.fireBow = true; inv.fireArrows += 15; inv.arrowType = 'fire';
-      extra = ' You also found 15 FIRE ARROWS! Tap the arrow button (or press R) to switch between normal and fire arrows. ' +
-              'Fire arrows set monsters on fire and can melt the thick ice that freezes the Frost Cavern shut, in the snowy northeast. Buy more at the shop!';
+      extra = TR(' You also found 15 FIRE ARROWS! Tap the arrow button (or press R) to switch between normal and fire arrows. ') +
+              TR('Fire arrows set monsters on fire and can melt the thick ice that freezes the Frost Cavern shut, in the snowy northeast. Buy more at the shop!');
     }
     showShieldReward(old, extra);
     return;
@@ -6236,13 +6769,13 @@ function openChest() {
   inv.swords[d.reward] = true; inv.sword = d.reward;
   const sw = SWORDS[d.reward];
   paused = true; joy.active = false;
-  $('rewardTitle').textContent = `You found the ${sw.name}!`;
+  $('rewardTitle').textContent = TR`You found the ${sw.name}!`;
   $('rewardPic').src = SWORD_PICS[d.reward];
   $('rewardText').textContent = d.reward === LAST_SWORD
-    ? `It does ${sw.damage} damage and shoots beams of light. ${powerDetails(d.reward)} His lair is at the south end of the big path.` +
-      (inv.shield < BEST_SHIELD ? ' But his door also needs the LEGENDARY SHIELD, so find all 3 shield dungeons first!' : '')
-    : `It does ${sw.damage} damage. Special power: ${sw.power}! ${powerDetails(d.reward)}. Your old sword went back to the shop: you can buy it back any time and switch swords with ⇄. Use the magic portal to go outside and find the next dungeon.` +
-      (opened ? ` A new shield dungeon opened too: the ${opened.name}, ${opened.where}!` : '');
+    ? TR`It does ${sw.damage} damage and shoots beams of light. ${powerDetails(d.reward)} His lair is at the south end of the big path.` +
+      (inv.shield < BEST_SHIELD ? TR(' But his door also needs the LEGENDARY SHIELD, so find all 3 shield dungeons first!') : '')
+    : TR`It does ${sw.damage} damage. Special power: ${sw.power}! ${powerDetails(d.reward)}. Your old sword went back to the shop: you can buy it back any time and switch swords with ⇄. Use the magic portal to go outside and find the next dungeon.` +
+      (opened ? TR` A new shield dungeon opened too: the ${opened.name}, ${opened.where}!` : '');
   $('reward').hidden = false; $('rewardOk').focus();
   updateHUD();
 }
@@ -6256,21 +6789,21 @@ function openSecretChest() {
   paused = true; joy.active = false;
   $('rewardTitle').textContent = sec.rewardTitle;
   $('rewardPic').src = svgPic(sec.pic === 'heart' ? HEART_SVG : sec.pic === 'coin' ? COIN_SVG : ICONS[sec.pic]);
-  $('rewardText').textContent = sec.rewardText + ` (Secret areas found: ${secretsFound.filter(f => f).length}/${SECRETS.length})`;
+  $('rewardText').textContent = sec.rewardText + TR` (Secret areas found: ${secretsFound.filter(f => f).length}/${SECRETS.length})`;
   $('reward').hidden = false; $('rewardOk').focus();
   updateHUD();
 }
 function openShieldChest() {
   const old = inv.shield;
   inv.shield = area.shieldLevel;
-  showShieldReward(old, ' There are more shields in other dungeons...');
+  showShieldReward(old, TR(' There are more shields in other dungeons...'));
 }
 function showShieldReward(old, extra) {
   const sh = SHIELDS[inv.shield];
   paused = true; joy.active = false;
-  $('rewardTitle').textContent = `You found the ${sh.name}!`;
+  $('rewardTitle').textContent = TR`You found the ${sh.name}!`;
   $('rewardPic').src = SHIELD_PICS[inv.shield];
-  $('rewardText').textContent = `It blocks ${blockPercent(inv.shield)} of attacks, and bombs hurt you less (your old shield blocked ${blockPercent(old)}).` + extra;
+  $('rewardText').textContent = TR`It blocks ${blockPercent(inv.shield)} of attacks, and bombs hurt you less (your old shield blocked ${blockPercent(old)}).` + extra;
   $('reward').hidden = false; $('rewardOk').focus();
   updateHUD();
 }
@@ -6280,11 +6813,11 @@ $('rewardOk').addEventListener('click', () => { $('reward').hidden = true; pause
 //  STORY + TITLE SCREEN
 // =====================================================
 const LORE = [
-  { pic: 'land',    text: 'Long ago, the land of Quinn was a happy place. The fields were green, the rivers sparkled, and the shopkeeper sold way too many potions.' },
-  { pic: 'goblins', text: 'Then one dark night, goblins poured out of the hills. Hundreds of them! With clubs! And really bad breath! Slimes, wolves, skeletons and stranger beasts came with them.' },
-  { pic: 'king',    text: 'They all bow to the Goblin King and wear his purple mark. His magic crown makes him so tough that no normal sword can even scratch him.' },
-  { pic: 'swords',  text: 'But the heroes of old hid five magic swords in five temples, each stronger than the last. The final one is the Legendary Blade.' },
-  { pic: 'hero',    text: 'You are Quinn: a young hero with a rusty old sword, a trusty shield, and a LOT of courage. Find the swords. Defeat the Goblin King. Save the land!' },
+  { pic: 'land',    text: TR('Long ago, the land of Quinn was a happy place. The fields were green, the rivers sparkled, and the shopkeeper sold way too many potions.') },
+  { pic: 'goblins', text: TR('Then one dark night, goblins poured out of the hills. Hundreds of them! With clubs! And really bad breath! Slimes, wolves, skeletons and stranger beasts came with them.') },
+  { pic: 'king',    text: TR('They all bow to the Goblin King and wear his purple mark. His magic crown makes him so tough that no normal sword can even scratch him.') },
+  { pic: 'swords',  text: TR('But the heroes of old hid five magic swords in five temples, each stronger than the last. The final one is the Legendary Blade.') },
+  { pic: 'hero',    text: TR('You are Quinn: a young hero with a rusty old sword, a trusty shield, and a LOT of courage. Find the swords. Defeat the Goblin King. Save the land!') },
 ];
 
 let lorePage = 0, typed = 0, typer = null;
@@ -6305,7 +6838,7 @@ function showLorePage() {
     $('loreText').textContent = page.text.slice(0, typed);
     if (typed >= page.text.length) clearInterval(typer);
   }, 28);
-  $('loreNext').textContent = lorePage === LORE.length - 1 ? 'Begin the quest!' : `Next (${lorePage + 1}/${LORE.length})`;
+  $('loreNext').textContent = lorePage === LORE.length - 1 ? TR('Begin the quest!') : TR`Next (${lorePage + 1}/${LORE.length})`;
 }
 function loreNext() {
   const page = LORE[lorePage];
@@ -6423,30 +6956,30 @@ function openTalk(v) {
     questData.delivered[delivery.id] = true;
     talkingTo = v; paused = true; joy.active = false;
     $('talkName').textContent = v.name;
-    $('talkQuest').textContent = 'Delivery: ' + delivery.title;
+    $('talkQuest').textContent = TR('Delivery: ') + delivery.title;
     $('talkText').textContent = delivery.deliverText;
     $('talkReward').hidden = true;
-    $('talkBtns').innerHTML = `<button class="go" data-act="close">Go tell ${delivery.giver.name}</button>`;
+    $('talkBtns').innerHTML = TR`<button class="go" data-act="close">Go tell ${delivery.giver.name}</button>`;
     $('talk').hidden = false; $('talkBtns').querySelector('.go').focus();
     return;
   }
   const q = v.quest, state = questState[q.id];
   talkingTo = v; paused = true; joy.active = false;
   $('talkName').textContent = v.name;
-  $('talkQuest').innerHTML = (state === 'done' ? '✓ ' : 'Quest: ') + q.title + (q.hard ? '<span class="hard">HARD QUEST</span>' : '');
+  $('talkQuest').innerHTML = (state === 'done' ? '✓ ' : TR('Quest: ')) + q.title + (q.hard ? TR('<span class="hard">HARD QUEST</span>') : '');
   let text, reward = '', buttons;
   if (!state) {
-    text = q.ask; reward = 'Reward: ' + q.rewardText;
-    buttons = '<button class="no" data-act="close">Not now</button><button class="go" data-act="accept">Accept quest!</button>';
+    text = q.ask; reward = TR('Reward: ') + q.rewardText;
+    buttons = TR('<button class="no" data-act="close">Not now</button><button class="go" data-act="accept">Accept quest!</button>');
   } else if (state === 'active' && q.isDone()) {
-    text = q.thanks; reward = 'Reward: ' + q.rewardText;
-    buttons = '<button class="go" data-act="claim">Claim reward!</button>';
+    text = q.thanks; reward = TR('Reward: ') + q.rewardText;
+    buttons = TR('<button class="go" data-act="claim">Claim reward!</button>');
   } else if (state === 'active') {
-    text = `How is it going? So far: ${q.progress()}. ` + (q.waiting || '');
-    buttons = '<button class="go" data-act="close">OK</button>';
+    text = TR`How is it going? So far: ${q.progress()}. ` + (q.waiting || '');
+    buttons = TR('<button class="go" data-act="close">OK</button>');
   } else {
     text = q.after;
-    buttons = '<button class="go" data-act="close">Bye!</button>';
+    buttons = TR('<button class="go" data-act="close">Bye!</button>');
   }
   $('talkText').textContent = text;
   $('talkReward').textContent = reward; $('talkReward').hidden = !reward;
@@ -6463,20 +6996,20 @@ $('talkBtns').addEventListener('click', (e) => {
     if (q.count) questBase[q.id] = stats[q.count];      // only count what you do from NOW on
     if (q.onAccept) q.onAccept();
     guardItems(q);
-    toast(`New quest: ${q.title}!`);
+    toast(TR`New quest: ${q.title}!`);
   }
   if (btn.dataset.act === 'claim') {
     questState[q.id] = 'done';
     q.reward();
-    toast(questsDone() === ALL_QUESTS.length ? 'ALL 20 SIDE QUESTS DONE! Something secret awaits after the final battle...'
-                                              : `Quest complete! You got ${q.rewardText.replace(/ \(.*\)/, '')}!`);
+    toast(questsDone() === ALL_QUESTS.length ? TR('ALL 20 SIDE QUESTS DONE! Something secret awaits after the final battle...')
+                                              : TR`Quest complete! You got ${q.rewardText.replace(/ \(.*\)/, '')}!`);
   }
   $('talk').hidden = true; paused = false; talkingTo = null;
   if (btn.dataset.act === 'claim' && q.id === 'pearls') {     // the hard quest gets a big prize screen!
     paused = true;
-    $('rewardTitle').textContent = 'You got the Water Tunic!';
+    $('rewardTitle').textContent = TR('You got the Water Tunic!');
     $('rewardPic').src = 'data:image/svg+xml,' + encodeURIComponent(ICONS.tunic.replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" '));
-    $('rewardText').textContent = 'Quinn can DIVE underwater now, and swims faster too! Dive down to the Ocean Temple in the middle of the ocean. Psst... look for deep, sparkly spots in the water. There are 7 secret underwater areas!';
+    $('rewardText').textContent = TR('Quinn can DIVE underwater now, and swims faster too! Dive down to the Ocean Temple in the middle of the ocean. Psst... look for deep, sparkly spots in the water. There are 7 secret underwater areas!');
     $('reward').hidden = false; $('rewardOk').focus();
   }
   updateHUD();
@@ -6526,8 +7059,8 @@ let newGameArmed = 0;
 $('newGameBtn').addEventListener('click', () => {
   if (Date.now() - newGameArmed < 4000) { eraseSave(); resetting = true; location.reload(); return; }
   newGameArmed = Date.now();
-  $('newGameBtn').textContent = 'Tap again to erase your save!';
-  setTimeout(() => { $('newGameBtn').textContent = 'New game'; }, 4000);
+  $('newGameBtn').textContent = TR('Tap again to erase your save!');
+  setTimeout(() => { $('newGameBtn').textContent = TR('New game'); }, 4000);
 });
 $('bar').addEventListener('pointerdown', (e) => {
   const btn = e.target.closest('.slot');
@@ -6603,10 +7136,10 @@ function update(step) {
   // ---- Doors and stairs: they work when you step onto their square ----
   const tx = Math.floor(hero.x / TILE), ty = Math.floor(hero.y / TILE), square = tx + ',' + ty;
   const portal = portalSpot();
-  if (portal && portalHint) { portalHint = false; toast('A magic portal opened! Step into it to go back outside.'); }
+  if (portal && portalHint) { portalHint = false; toast(TR('A magic portal opened! Step into it to go back outside.')); }
   if (portal) {
     const near = Math.hypot(hero.x - portal.x, hero.y - portal.y) < 26;
-    if (near && portal.armed) { leaveDungeon(); toast('Whoosh! The portal took you outside!'); return; }
+    if (near && portal.armed) { leaveDungeon(); toast(TR('Whoosh! The portal took you outside!')); return; }
     if (!near) portal.armed = true;
   }
   if (square !== lastSquare) {
@@ -6616,7 +7149,7 @@ function update(step) {
       SECRETS.forEach((sec, i) => {                  // a deep dive spot!
         if (tx !== sec.tx || ty !== sec.ty) return;
         if (inv.tunic) diveInto(i);
-        else toast('The water is super deep here... something sparkles at the bottom! (You need the Water Tunic to dive.)');
+        else toast(TR('The water is super deep here... something sparkles at the bottom! (You need the Water Tunic to dive.)'));
       });
       if (area !== overworld) return;
     } else {
@@ -6637,7 +7170,7 @@ function update(step) {
     // Whiskers the cat: find her, then she follows you
     if (questState.kitty === 'active' && !questData.hasCat && Math.hypot(hero.x - cat.x, hero.y - cat.y) < 45) {
       questData.hasCat = true;
-      toast('You found Whiskers! Bring her back to Little Pip.');
+      toast(TR('You found Whiskers! Bring her back to Little Pip.'));
       updateHUD();
     }
     for (const q of ALL_QUESTS) {                    // pick up quest items (mushrooms, apples...)
@@ -6646,7 +7179,7 @@ function update(step) {
       q.items.forEach(([ix, iy], n) => {
         if (!found.includes(n) && Math.hypot(hero.x - (ix * TILE + TILE / 2), hero.y - (iy * TILE + TILE / 2)) < 34) {
           found.push(n);
-          toast(found.length === q.items.length ? `Got them all! Go back to ${q.giver.name}.` : `Found a ${q.item}! (${found.length}/${q.items.length})`);
+          toast(found.length === q.items.length ? TR`Got them all! Go back to ${q.giver.name}.` : TR`Found a ${TR(q.item)}! (${found.length}/${q.items.length})`);
           updateHUD();
         }
       });
@@ -6667,7 +7200,7 @@ function update(step) {
   if (crackHintTimer <= 0) {
     for (const [ox, oy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
       if (getTile(tx + ox, ty + oy) === CRACKED) {
-        toast('This wall looks cracked... a bomb could blow it up!');
+        toast(TR('This wall looks cracked... a bomb could blow it up!'));
         crackHintTimer = 400; break;
       }
     }
@@ -6718,7 +7251,7 @@ function update(step) {
             const nx = g.x + side * 70, ny = g.y + 20;
             if (!blocked(nx, ny, 10)) newMonsters.push(makeMonster('warrior', nx, ny));
           }
-          floatText(g.x, g.y - 140, 'GUARDS!', '#ff4d5e');
+          floatText(g.x, g.y - 140, TR('GUARDS!'), '#ff4d5e');
         }
       }
     } else {
@@ -6755,11 +7288,11 @@ function update(step) {
     if (hitTile === ICE && !a.beam) {
       if (a.fire) {                                     // the fire arrow melts the ice!
         setTile(atx, aty, PATH);
-        toast('The fire arrow melted the ice! The FROST CAVERN is open!');
-        floatText(atx * TILE + TILE / 2, aty * TILE, 'Melted!', '#ffb347');
+        toast(TR('The fire arrow melted the ice! The FROST CAVERN is open!'));
+        floatText(atx * TILE + TILE / 2, aty * TILE, TR('Melted!'), '#ffb347');
         for (let i = 0; i < 16; i++) sparks.push({ x: atx * TILE + TILE / 2, y: aty * TILE + 10, vx: (Math.random() - 0.5) * 4, vy: -Math.random() * 3,
           life: 25 + Math.random() * 20, color: ['#ff7b00', '#ffd23f', '#bfe8ff'][i % 3] });
-      } else toast('The ice is too thick! You need a FIRE ARROW to melt it.');
+      } else toast(TR('The ice is too thick! You need a FIRE ARROW to melt it.'));
     }
     if (a.fire && Math.random() < 0.5) sparks.push({ x: a.x - a.vx, y: a.y, vx: 0, vy: -0.6, life: 14, color: Math.random() < 0.5 ? '#ff7b00' : '#ffd23f' });
     for (const g of [...goblins]) {
@@ -6820,7 +7353,7 @@ function update(step) {
       if (area.secret !== undefined) openSecretChest();
       else if (!bossAlive()) openChest();
       else if (chestMsgTimer <= 0) {
-        toast('Locked! Defeat the boss to open it.');
+        toast(TR('Locked! Defeat the boss to open it.'));
         chestMsgTimer = 150;
       }
     }
@@ -6917,7 +7450,7 @@ function drawGround(type, tx, ty, sx, sy) {
         ctx.fillRect(sx + 4 + i * 3, sy + 6 + i * 10, TILE - 8 - i * 6, 10);
       }
       ctx.fillStyle = '#3b2412'; ctx.font = 'bold 13px "Pixelify Sans", sans-serif';
-      ctx.textAlign = 'center'; ctx.fillText('EXIT', sx + TILE / 2, sy + 30);
+      ctx.textAlign = 'center'; ctx.fillText(TR('EXIT'), sx + TILE / 2, sy + 30);
     }
     return;
   }
@@ -7109,7 +7642,7 @@ function drawShop(sx, sy) {
   circle(sx + TILE * 2 - 16, sy + h - 20, 2.5, '#f2c230');
   ctx.fillStyle = '#f4e3b5'; ctx.fillRect(sx + TILE - 6, sy + 24, TILE + 12, 22); // sign
   ctx.fillStyle = '#5a3a1e'; ctx.font = 'bold 17px "Pixelify Sans", sans-serif';
-  ctx.textAlign = 'center'; ctx.fillText('SHOP', sx + w / 2, sy + 41);
+  ctx.textAlign = 'center'; ctx.fillText(TR('SHOP'), sx + w / 2, sy + 41);
 }
 
 // The Nightmare Shrine: dark stone, purple flames, a glowing doorway
@@ -7252,7 +7785,7 @@ function drawMine(sx, sy) {
   ctx.fillRect(sx + TILE - 6, sy + h - 58, TILE + 12, 9);
   ctx.fillStyle = '#5a3a1e'; ctx.fillRect(sx + TILE + 8, sy + h - 76, TILE - 16, 16);          // sign
   ctx.fillStyle = '#f4e3b5'; ctx.font = 'bold 11px "Pixelify Sans", sans-serif'; ctx.textAlign = 'center';
-  ctx.fillText('MINE', sx + TILE * 1.5, sy + h - 64);
+  ctx.fillText(TR('MINE'), sx + TILE * 1.5, sy + h - 64);
   ctx.fillStyle = '#5c6470'; ctx.fillRect(sx + 4, sy + h - 26, 34, 18);                        // mine cart full of ore
   circle(sx + 12, sy + h - 6, 5, '#2b2b30'); circle(sx + 30, sy + h - 6, 5, '#2b2b30');
   circle(sx + 13, sy + h - 28, 6, '#d08a3a'); circle(sx + 24, sy + h - 30, 7, '#8a8a92'); circle(sx + 32, sy + h - 27, 5, '#d08a3a');
@@ -7307,12 +7840,12 @@ function drawBuilding(b, sx, sy) {
 }
 function buildingName(b) {
   if (b.kind === 'shop') return '';
-  if (b.kind === 'shrine') return '🌙 Nightmare Shrine';
+  if (b.kind === 'shrine') return TR('🌙 Nightmare Shrine');
   const locked = dungeonLocked(b.dungeon);
   const cavedIn = b === CAVE && overworld.tiles[CAVE.doorY][CAVE.doorX] === CRACKED;
   const frozen = b === FROST && frozenShut();
   return (cleared[b.dungeon] ? '✓ ' : '') + DUNGEONS[b.dungeon].name +
-    (frozen ? ' (frozen shut! 🔥 needs a fire arrow)' : locked ? ' (locked)' : cavedIn ? ' (blocked by rocks!)' : '');
+    (frozen ? TR(' (frozen shut! 🔥 needs a fire arrow)') : locked ? TR(' (locked)') : cavedIn ? TR(' (blocked by rocks!)') : '');
 }
 
 // Is Quinn swimming? (always, in the Ocean Temple)
@@ -7590,7 +8123,7 @@ function drawPortal(sx, sy) {
     ctx.beginPath(); ctx.arc(0, 0, 6 + k * 6, time / (10 - k * 2) + k * 2, time / (10 - k * 2) + k * 2 + 3.6); ctx.stroke();
   }
   ctx.fillStyle = '#fff'; ctx.font = 'bold 13px "Pixelify Sans",sans-serif'; ctx.textAlign = 'center';
-  ctx.fillText('EXIT', 0, -30);
+  ctx.fillText(TR('EXIT'), 0, -30);
   ctx.restore();
 }
 function drawGoblin(g, sx, sy) {
@@ -7918,7 +8451,7 @@ function drawJoystick() {
 let view3d = true;          // 3D or classic 2D? (press V or the button to switch)
 function setView(on) {
   view3d = on && R3.ok;
-  $('viewBtn').innerHTML = view3d ? '3D<small>view</small>' : '2D<small>view</small>';
+  $('viewBtn').innerHTML = view3d ? TR('3D<small>view</small>') : TR('2D<small>view</small>');
 }
 let camX = 0, camY = 0;
 // Turn a spot in the world (plus a height, in pixels) into a spot on the screen
@@ -8113,7 +8646,7 @@ function drawLabels() {
     const bw = Math.min(420, W - 40), bx = (W - bw) / 2, by = 112;
     ctx.fillStyle = '#000b'; ctx.fillRect(bx - 4, by - 4, bw + 8, 22);
     ctx.fillStyle = M.crown || boss.nightmare ? '#b44bd6' : '#e5394f'; ctx.fillRect(bx, by, bw * boss.hp / (boss.maxHp || M.hp), 14);
-    ctx.fillStyle = boss.nightmare ? '#e2c4ff' : '#fff'; ctx.fillText((boss.nightmare ? '🌙 NIGHTMARE ' : '') + M.boss.toUpperCase(), W / 2, by - 10);
+    ctx.fillStyle = boss.nightmare ? '#e2c4ff' : '#fff'; ctx.fillText((boss.nightmare ? TR('🌙 NIGHTMARE ') : '') + M.boss.toUpperCase(), W / 2, by - 10);
   }
 
   drawJoystick();
@@ -8163,10 +8696,10 @@ function drawLorePic(kind) {
 //  THE ENDING CUTSCENE: a little movie made from our drawing functions
 // =====================================================
 const CUTSCENE = [
-  { at: 0,   text: 'Quinn raises the Legendary Blade high...' },
-  { at: 2.8, text: 'One mighty strike, and the magic crown SHATTERS!' },
-  { at: 5.8, text: 'Without his crown, the Goblin King shrinks... and runs away!' },
-  { at: 8.6, text: 'The sun rises over the land of Quinn. You saved everyone, hero!' },
+  { at: 0,   text: TR('Quinn raises the Legendary Blade high...') },
+  { at: 2.8, text: TR('One mighty strike, and the magic crown SHATTERS!') },
+  { at: 5.8, text: TR('Without his crown, the Goblin King shrinks... and runs away!') },
+  { at: 8.6, text: TR('The sun rises over the land of Quinn. You saved everyone, hero!') },
 ];
 const CUTSCENE_LENGTH = 12.5;   // seconds
 const confetti = Array.from({ length: 70 }, () => ({
@@ -8268,11 +8801,11 @@ function drawCutscene(t) {
 //  THE SECRET ENDING: only if you finish ALL 20 side quests!
 // =====================================================
 const SECRET = [
-  { at: 0,    text: 'SECRET ENDING! You helped every single villager in the land of Quinn...' },
-  { at: 3.8,  text: '...so they built a GOLDEN STATUE of their hero!' },
-  { at: 7.6,  text: 'But far away, in a dark cave, a tiny goblin finds something shiny...' },
-  { at: 10.6, text: 'A NEW crown?! Uh oh...' },
-  { at: 12.6, text: 'THE END...?' },
+  { at: 0,    text: TR('SECRET ENDING! You helped every single villager in the land of Quinn...') },
+  { at: 3.8,  text: TR('...so they built a GOLDEN STATUE of their hero!') },
+  { at: 7.6,  text: TR('But far away, in a dark cave, a tiny goblin finds something shiny...') },
+  { at: 10.6, text: TR('A NEW crown?! Uh oh...') },
+  { at: 12.6, text: TR('THE END...?') },
 ];
 const SECRET_LENGTH = 16.5;   // seconds
 const statueCanvas = document.createElement('canvas');   // we paint Quinn here, then turn him gold
@@ -8347,7 +8880,7 @@ function drawSecret(t) {
       const lift = Math.min(1, (k - 3) / 0.8);
       ctx.globalAlpha = glow * 0.6; circle(kx + 2, 115 - lift * 12, 26 + lift * 20, '#b36bff'); ctx.globalAlpha = 1;
       drawCrown(kx + 2, 128 - lift * 13, 1.2, 0, '#b36bff');
-      if (k > 4) { ctx.fillStyle = '#fff'; ctx.font = 'bold 14px "Pixelify Sans", sans-serif'; ctx.textAlign = 'center'; ctx.fillText('hee hee hee...', kx, 82); }
+      if (k > 4) { ctx.fillStyle = '#fff'; ctx.font = 'bold 14px "Pixelify Sans", sans-serif'; ctx.textAlign = 'center'; ctx.fillText(TR('hee hee hee...'), kx, 82); }
     }
   } else {
     // SCENE 4: THE END...?
@@ -8357,11 +8890,11 @@ function drawSecret(t) {
     ctx.textAlign = 'center';
     ctx.globalAlpha = Math.min(1, k / 1);
     ctx.font = 'bold 44px "Pixelify Sans", sans-serif';
-    ctx.fillStyle = '#b5651d'; ctx.fillText('HERO OF QUINN 2', 200, 88);
-    ctx.fillStyle = '#ffe14d'; ctx.fillText('HERO OF QUINN 2', 200, 84);
+    ctx.fillStyle = '#b5651d'; ctx.fillText(TR('HERO OF QUINN 2'), 200, 88);
+    ctx.fillStyle = '#ffe14d'; ctx.fillText(TR('HERO OF QUINN 2'), 200, 84);
     ctx.globalAlpha = Math.max(0, Math.min(1, (k - 1.2) / 1));
     ctx.font = 'bold 16px "Pixelify Sans", sans-serif'; ctx.fillStyle = '#fff';
-    ctx.fillText('coming soon...?   Thanks for playing, TRUE hero!', 200, 120);
+    ctx.fillText(TR('coming soon...?   Thanks for playing, TRUE hero!'), 200, 120);
     ctx.globalAlpha = 1;
   }
   ctx = gameCtx;
@@ -8392,8 +8925,8 @@ function endEnding() {
   $('cutscene').hidden = true;
   const done = questsDone();
   $('winQuests').textContent = done === ALL_QUESTS.length
-    ? `Side quests: ${done}/${ALL_QUESTS.length}. You saw the SECRET ENDING! You are a legend!`
-    : `Side quests: ${done}/${ALL_QUESTS.length}. Finish all ${ALL_QUESTS.length} side quests to unlock a SECRET ENDING!`;
+    ? TR`Side quests: ${done}/${ALL_QUESTS.length}. You saw the SECRET ENDING! You are a legend!`
+    : TR`Side quests: ${done}/${ALL_QUESTS.length}. Finish all ${ALL_QUESTS.length} side quests to unlock a SECRET ENDING!`;
   $('winMode').textContent = winModeText;
   $('win').hidden = false; $('again').focus();
 }
@@ -8440,7 +8973,7 @@ function init3D() {
     addEventListener('resize', resize3D);
     return true;
   } catch (e) {
-    console.warn('3D is not available here, using 2D', e);
+    console.warn(TR('3D is not available here, using 2D'), e);
     R3.ok = false;
     return false;
   }
@@ -8884,7 +9417,7 @@ function makeBuilding(b) {
     g.add(roof('#c0392b', 3.1, 1.9, 0.75, 1.08));
     g.add(door('#5a3a1e'));
     for (const x of [-0.85, 0.85]) g.add(part(G.box(), '#7fc8f8', [x, 0.55, 0.96], [0.42, 0.36, 0.04]));
-    const sign = textPlane('SHOP', 1.1, 0.34, '#f4e3b5', '#5a3a1e'); sign.position.set(0, 0.88, 0.97); sign.scale.setScalar(0.85); sign.userData.own = true; g.add(sign);
+    const sign = textPlane(TR('SHOP'), 1.1, 0.34, '#f4e3b5', '#5a3a1e'); sign.position.set(0, 0.88, 0.97); sign.scale.setScalar(0.85); sign.userData.own = true; g.add(sign);
   }
   if (b.kind === 'forest') {
     g.add(part(G.box(), '#6f8a5c', [0, 0.5, 0.1], [2.8, 1.0, 1.8]));
@@ -8917,7 +9450,7 @@ function makeBuilding(b) {
     g.add(part(G.box(), '#8a5a2a', [-0.42, 0.5, 0.98], [0.12, 1.0, 0.12]));
     g.add(part(G.box(), '#8a5a2a', [0.42, 0.5, 0.98], [0.12, 1.0, 0.12]));
     g.add(part(G.box(), '#8a5a2a', [0, 1.02, 0.98], [1.05, 0.14, 0.14]));
-    const sign = textPlane('MINE', 0.6, 0.22, '#5a3a1e', '#f4e3b5'); sign.position.set(0, 1.24, 1.0); sign.userData.own = true; g.add(sign);
+    const sign = textPlane(TR('MINE'), 0.6, 0.22, '#5a3a1e', '#f4e3b5'); sign.position.set(0, 1.24, 1.0); sign.userData.own = true; g.add(sign);
     const cart = group(part(G.box(), '#5c6470', [0, 0.2, 0], [0.6, 0.28, 0.4]),
       ...[[-0.2, 0.2], [0.2, 0.2], [-0.2, -0.2], [0.2, -0.2]].map(([x, z]) => part(G.cyl(), '#2b2b30', [x, 0.07, z], [0.08, 0.04, 0.08], [Math.PI / 2, 0, 0])),
       part(G.ball(), '#d08a3a', [-0.1, 0.38, 0], [0.12, 0.1, 0.12]), part(G.ball(), '#8a8a92', [0.12, 0.4, 0.02], [0.13, 0.11, 0.13]));
@@ -9149,7 +9682,7 @@ function makePortal3D() {
   const floor = part(new THREE.CircleGeometry(0.5, 32), '#b07cff', [0, 0.01, 0], [1, 1, 1], [-Math.PI / 2, 0, 0], { glow: true, opacity: 0.35 });
   floor.userData.own = true;
   const glow = glowSprite('#c9a0ff', 2.2, 0.6); glow.position.y = 0.6;
-  const label = textPlane('EXIT', 0.5, 0.2, '#3b1a6b', '#ffffff'); label.position.y = 1.2; label.userData.own = true;
+  const label = textPlane(TR('EXIT'), 0.5, 0.2, '#3b1a6b', '#ffffff'); label.position.y = 1.2; label.userData.own = true;
   const whole = group(floor, door, glow, ...(label ? [label] : [])); whole.scale.setScalar(1.5);
   return { whole, ring, ring2, swirl, glow };
 }
@@ -9644,7 +10177,7 @@ const music = {
   toggle() {
     this.on = !this.on;
     if (this.master) this.master.gain.setTargetAtTime(this.on ? MUSIC_VOLUME : 0, this.ctx.currentTime, 0.1);
-    $('musicBtn').innerHTML = this.on ? '♪<small>music</small>' : '<s>♪</s><small>off</small>';
+    $('musicBtn').innerHTML = this.on ? TR('♪<small>music</small>') : TR('<s>♪</s><small>off</small>');
   },
   // Switch songs, fading the old one out
   play(name) {
@@ -9760,18 +10293,18 @@ function start(saved) {
   // Show off the swords on the title screen
   $('swordRow').innerHTML = SWORDS.map((sw, i) =>
     `<figure><img src="${SWORD_PICS[i]}" alt=""><figcaption>${sw.name}` +
-    `<span class="where">${i === 0 ? 'You start with this' : 'Prize from the ' + DUNGEONS[i - 1].name}</span>` +
-    `<span class="dmg">Damage: ${sw.damage}</span>` +
-    `<span class="pow">${i === 0 ? 'No power' : sw.power}</span>` +
+    `<span class="where">${i === 0 ? TR('You start with this') : TR('Prize from the ') + DUNGEONS[i - 1].name}</span>` +
+    TR`<span class="dmg">Damage: ${sw.damage}</span>` +
+    `<span class="pow">${i === 0 ? TR('No power') : sw.power}</span>` +
     `<span class="how">${powerDetails(i)}</span></figcaption></figure>`).join('');
   // ...and the shields!
   $('shieldRow').innerHTML = SHIELDS.map((sh, i) => {
     const d = DUNGEONS.find(d => d.shieldReward === i);
     return `<figure><img src="${SHIELD_PICS[i]}" alt=""><figcaption>${sh.name}` +
-      `<span class="where">${i === 0 ? 'You start with this' : 'Prize from the ' + d.name}</span>` +
-      `<span class="blk">Blocks ${blockPercent(i)} of attacks</span>` +
-      `<span class="how">${sh.bombHurt === 0 ? 'Your own bombs can\'t hurt you!' : 'Your own bombs hurt you: ' + sh.bombHurt}</span>` +
-      (i === SHIELDS.length - 1 ? `<span class="pow">Needed to face the Goblin King!</span>` : '') +
+      `<span class="where">${i === 0 ? TR('You start with this') : TR('Prize from the ') + d.name}</span>` +
+      TR`<span class="blk">Blocks ${blockPercent(i)} of attacks</span>` +
+      `<span class="how">${sh.bombHurt === 0 ? TR('Your own bombs can\'t hurt you!') : TR('Your own bombs hurt you: ') + sh.bombHurt}</span>` +
+      (i === SHIELDS.length - 1 ? TR`<span class="pow">Needed to face the Goblin King!</span>` : '') +
       `</figcaption></figure>`;
   }).join('');
   if (saved && saved.x) {
@@ -9817,14 +10350,14 @@ function start(saved) {
   else {
     if (saved && saved.fromDisk && saved.started) {               // a saved game: offer to continue it
       continuing = true;
-      $('startBtn').textContent = 'Continue adventure';
+      $('startBtn').textContent = TR('Continue adventure');
       $('newGameBtn').hidden = false;
       $('lookBtn').hidden = false;
     }
     if (readSaves().length || (saved && saved.fromDisk)) $('loadTitleBtn').hidden = false;
     let loadNow = false;
     try { loadNow = sessionStorage.getItem('heroOfQuinnLoadNow') === '1'; sessionStorage.removeItem('heroOfQuinnLoadNow'); } catch (e) {}
-    if (loadNow && continuing) { startGame(); toast('📂 Save loaded!'); }  // you just picked a save: go right in
+    if (loadNow && continuing) { startGame(); toast(TR('📂 Save loaded!')); }  // you just picked a save: go right in
     else $('startBtn').focus();
   }
   updateHUD();
@@ -9857,10 +10390,10 @@ function readSaves() { try { return JSON.parse(localStorage.getItem(SAVES_KEY) |
 // Where are you? (shown in the list of saves)
 function placeName() {
   if (area.secret !== undefined || area.shrine) return area.name;
-  if (area !== overworld) return `${area.name}, room ${area.room + 1}`;
+  if (area !== overworld) return TR`${area.name}, room ${area.room + 1}`;
   const land = BIOME[Math.floor(hero.y / TILE)]?.[Math.floor(hero.x / TILE)] || 'grass';
-  return { grass: 'the Grasslands', forest: 'the Forest', fire: 'the Volcano Lands', mine: 'the Mines', beach: 'the Beach',
-           dark: 'the Gloomy Lands', snow: 'the Snowfields', swamp: 'the Swamp', desert: 'the Desert' }[land];
+  return { grass: TR('the Grasslands'), forest: TR('the Forest'), fire: TR('the Volcano Lands'), mine: TR('the Mines'), beach: TR('the Beach'),
+           dark: TR('the Gloomy Lands'), snow: TR('the Snowfields'), swamp: TR('the Swamp'), desert: TR('the Desert') }[land];
 }
 // Keep a copy of this moment in the list of saves
 function addSaveSlot(why) {
@@ -9875,9 +10408,9 @@ function saveGame(manual) {
   if (!started || resetting) return;
   try {
     localStorage.setItem(SAVE_KEY, JSON.stringify(saveData()));
-    if (manual) { addSaveSlot('You saved'); toast('💾 Game saved! (Tap 📂 to see all your saves.)'); }
+    if (manual) { addSaveSlot(TR('You saved')); toast(TR('💾 Game saved! (Tap 📂 to see all your saves.)')); }
   } catch (e) {
-    if (manual) toast("Sorry, this browser won't let the game save here.");
+    if (manual) toast(TR("Sorry, this browser won't let the game save here."));
   }
 }
 function loadSave() {
@@ -9889,21 +10422,22 @@ function eraseSave() {
 // ---- The LOAD screen ----
 function saveSummary(d) {
   const beaten = (d.cleared || []).filter(c => c).length;
-  return `${SWORDS[d.inv?.sword || 0].name} · ${SHIELDS[d.inv?.shield || 0].name} · ${d.inv?.coins || 0} coins · ${beaten}/${DUNGEONS.length} dungeons beaten`;
+  return TR`${SWORDS[d.inv?.sword || 0].name} · ${SHIELDS[d.inv?.shield || 0].name} · ${d.inv?.coins || 0} coins · ${beaten}/${DUNGEONS.length} dungeons beaten`;
 }
 function whenText(t) {
   const d = new Date(t), today = new Date().toDateString() === d.toDateString();
-  return (today ? 'Today' : d.toLocaleDateString()) + ' at ' + d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+  const loc = LANG === 'es' ? 'es' : [];
+  return (today ? TR('Today') : d.toLocaleDateString(loc)) + TR(' at ') + d.toLocaleTimeString(loc, { hour: 'numeric', minute: '2-digit' });
 }
 let loadWasPaused = false;
 function openLoadScreen() {
   const list = readSaves(), auto = loadSave();
   const rows = [];
-  if (auto && auto.x) rows.push({ title: 'Latest (saved by itself)', data: auto });
+  if (auto && auto.x) rows.push({ title: TR('Latest (saved by itself)'), data: auto });
   list.forEach((sv, i) => rows.push({ title: `${sv.why} · ${sv.place}`, data: sv.data, i }));
   $('saveList').innerHTML = rows.length ? rows.map((r, n) =>
     `<button class="slot-save" data-n="${n}"><b>${r.title}</b><span class="t">${whenText(r.data.savedAt || Date.now())}</span><i>${saveSummary(r.data)}</i></button>`).join('')
-    : '<p>No saves yet! Play for a bit, then press 💾.</p>';
+    : TR('<p>No saves yet! Play for a bit, then press 💾.</p>');
   $('saveList').rows = rows;
   loadWasPaused = paused; paused = true; joy.active = false;
   $('loadScreen').hidden = false;
@@ -9912,7 +10446,7 @@ $('saveList').addEventListener('click', (e) => {
   const btn = e.target.closest('.slot-save');
   if (!btn) return;
   const chosen = $('saveList').rows[btn.dataset.n].data;
-  if (started) addSaveSlot('Before loading');       // keep where you were, just in case!
+  if (started) addSaveSlot(TR('Before loading'));       // keep where you were, just in case!
   try {
     localStorage.setItem(SAVE_KEY, JSON.stringify(chosen));
     sessionStorage.setItem('heroOfQuinnLoadNow', '1');    // jump straight into the game after reloading

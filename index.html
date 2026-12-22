@@ -8303,15 +8303,18 @@ function drawSecret(t) {
     const k = t - 3.8;
     daySky();
     ctx.fillStyle = '#9a9aa5'; ctx.fillRect(168, 118, 64, 22); ctx.fillStyle = '#7a7a85'; ctx.fillRect(160, 136, 80, 8);   // stone stand
-    statueCanvas.width = 120; statueCanvas.height = 160;
+    statueCanvas.width = 160; statueCanvas.height = 200;   // tall enough for Quinn's WHOLE head
     ctx = statueCanvas.getContext('2d');
-    ctx.save(); ctx.translate(60, 150); ctx.scale(2.6, 2.6); drawHero(0, 0); ctx.restore();
+    const was = { facing: hero.facing, moving: hero.moving, hurt: hero.hurtTimer, swing: hero.swingTimer };
+    hero.facing = 1; hero.moving = false; hero.hurtTimer = 0; hero.swingTimer = 0;   // stand still and proud for the statue
+    ctx.save(); ctx.translate(80, 192); ctx.scale(2.6, 2.6); drawHero(0, 0); ctx.restore();
+    Object.assign(hero, { facing: was.facing, moving: was.moving, hurtTimer: was.hurt, swingTimer: was.swing });
     ctx.globalCompositeOperation = 'source-atop';   // paint gold ONLY on top of Quinn
-    ctx.fillStyle = 'rgba(242,194,48,.8)'; ctx.fillRect(0, 0, 120, 160);
+    ctx.fillStyle = 'rgba(242,194,48,.8)'; ctx.fillRect(0, 0, 160, 200);
     ctx.globalCompositeOperation = 'source-over';
     ctx = pic;
     const rise = Math.min(1, k / 1.2);               // the statue is revealed
-    ctx.drawImage(statueCanvas, 0, 0, 120, 160 * rise + 0.01, 170, 118 - 80 * rise, 60, 80 * rise + 0.01);
+    ctx.drawImage(statueCanvas, 0, 0, 160, 200 * rise + 0.01, 160, 122 - 100 * rise, 80, 100 * rise + 0.01);
     for (let i = 0; i < 10; i++) {                   // sparkles
       const a = t * 2 + i * 0.63;
       circle(200 + Math.cos(a) * 50, 70 + Math.sin(a) * 35, 1.6 + (i % 2), i % 2 ? '#fff' : '#ffe14d');

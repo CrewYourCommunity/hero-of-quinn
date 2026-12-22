@@ -10205,6 +10205,12 @@ function composeSong(def) {
   return bars;
 }
 
+// which instrument plays the tune of each song
+const LEAD_INSTRUMENTS = { boss: 'brass', king: 'brass', lair: 'brass', darkCastle: 'brass', volcano: 'brass', fireTemple: 'brass', victory: 'brass',
+                           mine: 'clarinet', ironMine: 'clarinet', gloom: 'clarinet', swamp: 'clarinet', swampRuins: 'clarinet' };
+function leadInstrument(name, def) {
+  return LEAD_INSTRUMENTS[name] || (def.lead === 'sine' ? 'bell' : def.lead === 'sawtooth' ? 'brass' : 'flute');
+}
 const music = {
   ctx: null, on: true, current: null, wanted: null, songs: {}, playing: [],
   start() {                     // browsers only allow sound after you tap or press a key
@@ -10214,6 +10220,14 @@ const music = {
     this.ctx = new AC();
     this.master = this.ctx.createGain(); this.master.gain.value = this.on ? MUSIC_VOLUME : 0;
     this.master.connect(this.ctx.destination);
+    const hall = this.ctx.createConvolver(), wet = this.ctx.createGain(), sr = this.ctx.sampleRate;
+    const imp = this.ctx.createBuffer(2, sr * 2.2, sr);
+    for (let ch = 0; ch < 2; ch++) { const d = imp.getChannelData(ch); for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / d.length, 3); }
+    hall.buffer = imp; wet.gain.value = 0.22; this.master.connect(hall); hall.connect(wet); wet.connect(this.ctx.destination);
+    // instrument "colors": how strong each overtone is
+    const wave = (h) => this.ctx.createPeriodicWave(new Float32Array(h.length), new Float32Array(h));
+    this.waves = { flute: wave([0, 1, 0.3, 0.08, 0.03]), harp: wave([0, 1, 0.5, 0.25, 0.12, 0.06, 0.03]),
+                   brass: wave([0, 1, 0.8, 0.6, 0.45, 0.3, 0.2, 0.12, 0.08]), clarinet: wave([0, 1, 0, 0.55, 0, 0.3, 0, 0.15, 0, 0.07]) };
     const n = this.ctx.createBuffer(1, this.ctx.sampleRate * 0.5, this.ctx.sampleRate), d = n.getChannelData(0);
     for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;      // "noise" for drums
     this.noise = n;
@@ -10252,16 +10266,17 @@ const music = {
   },
   playStep(s, step, t, len) {
     const bar = s.bars[Math.floor(step / 16) % s.bars.length], i = step % 16, def = s.def;
-    for (const n of bar.melody) if (n.s === i) this.tone(s.dest, def.lead, n.m, t, n.len * len * 0.95, def.lead === 'square' ? 0.07 : def.lead === 'sawtooth' ? 0.055 : 0.13);
+    for (const n of bar.melody) if (n.s === i) this.inst(s.dest, leadInstrument(s.name, def), n.m, t, n.len * len * 0.95, 0.08);
     // bass: the chord's first note, down low
     const bassType = def.drums === 'none' ? 'sine' : 'triangle';
-    if (i % 4 === 0 || (def.drums === 'boss' && i % 2 === 0)) this.tone(s.dest, bassType, bar.chord[0] - 12 + (i === 8 && def.drums === 'bouncy' ? 12 : 0), t, len * 1.8, 0.14);
+    if (i % 4 === 0 || (def.drums === 'boss' && i % 2 === 0)) this.inst(s.dest, 'bass', bar.chord[0] - 12 + (i === 8 && def.drums === 'bouncy' ? 12 : 0), t, len * 1.8, 0.14);
     // arpeggio: the chord's notes one after another
     if (def.arp === 'arp16' || (def.arp === 'arp8' && i % 2 === 0)) {
       const k = def.arp === 'arp16' ? i : i / 2, order = [0, 1, 2, 1];
-      this.tone(s.dest, 'triangle', bar.chord[order[k % 4]] + (k % 8 >= 4 ? 12 : 0), t, len * 0.9, 0.04);
+      this.inst(s.dest, 'harp', bar.chord[order[k % 4]] + (k % 8 >= 4 ? 12 : 0), t, len * 0.9, 0.04);
     }
-    if (def.arp === 'pad' && i === 0) for (const m of bar.chord) this.tone(s.dest, 'triangle', m, t, len * 15, 0.035, 0.4);
+    if (def.arp === 'pad' && i === 0) for (const m of bar.chord) this.inst(s.dest, 'strings', m, t, len * 15, 0.025);
+    if (def.arp !== 'pad' && i === 0 && def.drums !== 'boss') for (const m of bar.chord) this.inst(s.dest, 'strings', m, t, len * 15, 0.01);   // soft strings behind every song
     // drums
     const [kick = '', snare = '', hat = '', tom = '', clink = ''] = DRUMS[def.drums] || [];
     if (kick[i] === 'k') this.drum('kick', t);
@@ -10269,6 +10284,42 @@ const music = {
     if (hat[i] === 'h') this.drum('hat', t);
     if (tom[i] === 't') this.drum('tom', t);
     if (clink[i] === 'c') this.drum('clink', t);
+  },
+  // play a note on a pretend real instrument
+  inst(dest, kind, midi, t, dur, vol) {
+    const c = this.ctx, f = 440 * Math.pow(2, (midi - 69) / 12), g = c.createGain(), oscs = [];
+    const osc = (type, freq) => { const o = c.createOscillator(); if (this.waves[type]) o.setPeriodicWave(this.waves[type]); else o.type = type; o.frequency.value = freq; oscs.push(o); return o; };
+    const vibrato = (rate, depth, delay) => { const l = c.createOscillator(), lg = c.createGain(); l.frequency.value = rate; lg.gain.setValueAtTime(0, t); lg.gain.linearRampToValueAtTime(f * depth, t + delay + 0.2); l.connect(lg); for (const o of oscs) lg.connect(o.frequency); l.start(t); l.stop(t + dur + 0.6); };
+    let out = g, end = t + dur + 0.5;
+    g.gain.setValueAtTime(0, t);
+    if (kind === 'flute' || kind === 'clarinet') {                 // soft breathy start, wobbly vibrato
+      const o = osc(kind, f); let x = o;
+      if (kind === 'clarinet') { const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 2200; o.connect(lp); x = lp; }
+      x.connect(g); vibrato(5, 0.006, Math.min(0.25, dur * 0.5));
+      g.gain.linearRampToValueAtTime(vol, t + 0.06); g.gain.setTargetAtTime(vol * 0.8, t + 0.06, 0.2); g.gain.setTargetAtTime(0, t + dur, 0.06);
+    } else if (kind === 'brass') {                                  // the sound gets brighter as you blow
+      const o = osc('brass', f), lp = c.createBiquadFilter(); lp.type = 'lowpass';
+      lp.frequency.setValueAtTime(f * 1.5, t); lp.frequency.linearRampToValueAtTime(f * 6, t + 0.08); lp.frequency.setTargetAtTime(f * 4, t + 0.1, 0.2);
+      o.connect(lp); lp.connect(g); vibrato(5.5, 0.004, 0.2);
+      g.gain.linearRampToValueAtTime(vol * 0.85, t + 0.05); g.gain.setTargetAtTime(vol * 0.65, t + 0.05, 0.25); g.gain.setTargetAtTime(0, t + dur, 0.07);
+    } else if (kind === 'bell') {                                   // music box: ding... and it rings out
+      osc('sine', f).connect(g); const o2 = osc('sine', f * 4.01), g2 = c.createGain(); g2.gain.value = 0.25; o2.connect(g2); g2.connect(g);
+      g.gain.linearRampToValueAtTime(vol * 1.1, t + 0.005); g.gain.setTargetAtTime(0, t + 0.005, 0.35); end = t + 1.8;
+    } else if (kind === 'harp') {                                   // plucked string: bright, then fades
+      const o = osc('harp', f), lp = c.createBiquadFilter(); lp.type = 'lowpass';
+      lp.frequency.setValueAtTime(f * 8, t); lp.frequency.setTargetAtTime(f * 2, t, 0.15); o.connect(lp); lp.connect(g);
+      g.gain.linearRampToValueAtTime(vol, t + 0.004); g.gain.setTargetAtTime(0, t + 0.004, 0.3); end = t + 1.6;
+    } else if (kind === 'bass') {                                   // plucked double bass
+      const o = osc('sawtooth', f), lp = c.createBiquadFilter(); lp.type = 'lowpass';
+      lp.frequency.setValueAtTime(900, t); lp.frequency.setTargetAtTime(250, t, 0.08); o.connect(lp); lp.connect(g);
+      g.gain.linearRampToValueAtTime(vol * 1.0, t + 0.008); g.gain.setTargetAtTime(0, t + 0.008, 0.25); end = t + 1.2;
+    } else {                                                        // strings: a gentle section of violins
+      const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 1400; lp.connect(g);
+      osc('sawtooth', f * 1.003).connect(lp); osc('sawtooth', f * 0.997).connect(lp); vibrato(4.5, 0.003, 0.3);
+      g.gain.linearRampToValueAtTime(vol, t + 0.45); g.gain.setTargetAtTime(0, t + dur, 0.3); end = t + dur + 1.5;
+    }
+    out.connect(dest);
+    for (const o of oscs) { o.start(t); o.stop(end); }
   },
   tone(dest, type, midi, t, dur, vol, attack = 0.01) {
     const c = this.ctx, o = c.createOscillator(), g = c.createGain();
